@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
    LA MOSTRA DEL NONNO — versione 2 (realistica)
    ========================================================================= */
 
-const DATA = await (await fetch('art.json')).json();
+const DATA = await (await fetch('art.json?v=3')).json();
 try { await Promise.race([Promise.all([document.fonts.load('italic 40px "Instrument Serif"'), document.fonts.load('500 20px "IBM Plex Mono"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 await Promise.race([Promise.all(['500 64px "Cormorant Garamond"', 'italic 30px "Cormorant Garamond"', '600 30px "Cormorant Garamond"', '600 30px Inter', '400 25px Inter'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
 
@@ -41,6 +41,19 @@ const canvas = document.getElementById('c');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? 1.1 : 1.25);
+// iPad/iPhone: Safari chiude la pagina se la grafica supera ~1 GB, quindi rimpiccioliamo le immagini grandi
+if (IS_TOUCH) {
+  const shrink = (t, cap) => {
+    const im = t.image; if (!im || !im.width) return; const mx = Math.max(im.width, im.height); if (mx <= cap) return;
+    const k = cap / mx, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
+    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true;
+  };
+  const capFor = url => /(_nor|_rough|_n)\.jpg/.test(url) ? 512 : /(^|\/)art\//.test(url) ? 1400 : 1024;
+  const origLoad = THREE.TextureLoader.prototype.load;
+  THREE.TextureLoader.prototype.load = function (url, onLoad, onProgress, onError) {
+    return origLoad.call(this, url, t => { shrink(t, capFor(url)); onLoad && onLoad(t); }, onProgress, onError);
+  };
+}
 renderer.setPixelRatio(pixelRatio);
 renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;
@@ -709,16 +722,23 @@ function drawPlan(c, x, y, w, h, o = {}) {
 // =========================================================================
 //   PERSONE REALISTICHE (Microsoft Rocketbox, licenza MIT)
 // =========================================================================
-const AV_F = ['Female_Adult_01', 'Female_Adult_02', 'Female_Adult_07', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_17'];
-const AV_M = ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_16'];
-const AV_K = ['Female_Child_01', 'Male_Child_01', 'Male_Child_02'];
+const AV_F = IS_TOUCH ? ['Female_Adult_01', 'Female_Adult_07', 'Female_Adult_09'] : ['Female_Adult_01', 'Female_Adult_02', 'Female_Adult_07', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_17'];
+const AV_M = IS_TOUCH ? ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06'] : ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_16'];
+const AV_K = IS_TOUCH ? ['Female_Child_01', 'Male_Child_01'] : ['Female_Child_01', 'Male_Child_01', 'Male_Child_02'];
 const AV = {}, CLIPS = {};
 const gltfL = new GLTFLoader();
 // modelli: geometria in un file di dati (base64) + texture come immagini normali
-async function loadModel(url) {
-  const j = await (await fetch(url)).json();
-  const bin = Uint8Array.from(atob(j.glb), c => c.charCodeAt(0));
+async function loadModel0(url) {
+  let j = await (await fetch(url)).json();
+  let s = atob(j.glb); j = null;
+  const bin = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) bin[i] = s.charCodeAt(i); s = null;
   return await new Promise((res, rej) => gltfL.parse(bin.buffer, '', res, rej));
+}
+// su iPad/iPhone un modello alla volta, per non avere picchi di memoria
+let modelQ = Promise.resolve();
+function loadModel(url) {
+  if (!IS_TOUCH) return loadModel0(url);
+  const run = modelQ.then(() => loadModel0(url)); modelQ = run.catch(() => {}); return run;
 }
 const pTex = {};
 function personTex(file, srgb) {
@@ -1085,7 +1105,7 @@ furnish(); atrioDecor();
 updateLoad();
 peoplePromise.then(() => {
   try {
-    if (Object.keys(CLIPS).length && Object.keys(AV).length >= 16) {
+    if (Object.keys(CLIPS).length && Object.keys(AV).length >= AV_F.length + AV_M.length + AV_K.length + 1) {
       populate();
     }
   } catch (e) { loadErrors.push('persone: ' + e.message); }
