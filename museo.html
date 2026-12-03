@@ -70,7 +70,7 @@
   #roomname.on{opacity:1;transform:translate(-50%,0)}
   #roomname small{display:block;font:500 10.5px var(--mono);letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
   #roomname span{font:400 46px var(--display);text-shadow:0 2px 24px rgba(0,0,0,.75)}
-  #mini{position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:210px;height:210px;border-radius:10px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);transition:width .5s var(--ease),height .5s var(--ease)}
+  #mini{pointer-events:auto;cursor:pointer;position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:210px;height:210px;border-radius:10px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);transition:width .5s var(--ease),height .5s var(--ease)}
   #sound{pointer-events:auto;cursor:pointer;font:500 12px var(--body);color:var(--ink);position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));font-size:12px;color:var(--muted);background:var(--glass);backdrop-filter:blur(8px);padding:9px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.08)}
   #sound:hover{background:rgba(30,28,24,.8)}
   #help{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);display:flex;gap:22px;align-items:center;padding:14px 22px;border-radius:16px;
@@ -105,13 +105,23 @@
   .hbtn{pointer-events:auto;cursor:pointer;position:fixed;z-index:13;font:600 12.5px var(--body);color:var(--ink);background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.18);border-radius:999px;padding:10px 15px}
   .hbtn:hover{background:rgba(40,36,30,.85)}
   #fsBtn{top:max(16px,env(safe-area-inset-top,0px));right:max(16px,env(safe-area-inset-right,0px))}
-  #jumpBtn{display:none;right:max(36px,env(safe-area-inset-right,0px));bottom:max(250px,env(safe-area-inset-bottom,0px));width:68px;height:68px;padding:0;font-size:12px}
-  body.touch #jumpBtn{display:block}
+  /* pianta grande */
+  #bigmap{position:fixed;inset:0;z-index:25;display:grid;place-items:center;padding:max(20px,env(safe-area-inset-top,0px)) max(16px,env(safe-area-inset-right,0px)) max(20px,env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));background:rgba(10,9,8,0);backdrop-filter:blur(0);transition:background .35s var(--ease),backdrop-filter .35s var(--ease)}
+  #bigmap.on{background:rgba(10,9,8,.72);backdrop-filter:blur(8px)}
+  .bm-card{width:min(1100px,100%);display:flex;flex-direction:column;gap:12px;background:rgba(20,19,17,.92);border:1px solid rgba(255,255,255,.12);border-radius:16px;padding:18px 20px;box-shadow:0 30px 90px rgba(0,0,0,.5);transform:translateY(16px) scale(.97);opacity:0;transition:transform .45s var(--ease),opacity .35s var(--ease)}
+  #bigmap.on .bm-card{transform:none;opacity:1}
+  .bm-head{display:flex;justify-content:space-between;align-items:center;gap:12px}
+  .bm-head span{font:400 30px var(--display)}
+  .bm-head button{font:500 13px var(--body);color:var(--ink);background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.2);padding:9px 15px;border-radius:999px;cursor:pointer}
+  #bmCanvas{width:100%;aspect-ratio:13/10;max-height:calc(100vh - 170px);touch-action:none}
+  .bm-card p{margin:0;font:400 12.5px var(--mono);color:var(--muted);letter-spacing:.04em}
+  #fade{position:fixed;inset:0;z-index:24;background:#0b0a09;opacity:0;pointer-events:none;transition:opacity .35s var(--ease)}
+  #fade.on{opacity:1}
   /* osserva l'opera */
   #focus{position:fixed;left:0;right:0;bottom:0;z-index:15;padding:26px max(28px,env(safe-area-inset-right,0px)) max(22px,env(safe-area-inset-bottom,0px)) max(28px,env(safe-area-inset-left,0px));display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:18px;
     background:linear-gradient(transparent,rgba(10,9,8,.88));transform:translateY(100%);opacity:0;transition:transform .7s var(--ease),opacity .7s var(--ease)}
   #focus.on{transform:none;opacity:1}
-  #focus h2{font:400 36px var(--display);margin:0}
+  #focus h2{font:italic 400 38px var(--display);margin:0}
   #focus .meta{color:var(--muted);font:400 12.5px var(--mono);margin-top:6px;letter-spacing:.04em}
   #focus .btns{display:flex;gap:8px;flex-wrap:wrap}
   #focus button{font:500 13px var(--body);color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);padding:11px 17px;border-radius:999px;cursor:pointer;transition:background .25s}
@@ -161,7 +171,8 @@
 <div class="ghost l">Trascina qui<br>per camminare</div><div class="ghost r">Trascina qui<br>per guardarti intorno</div>
 <div id="lookring"></div>
 <button id="fsBtn" class="hbtn" type="button">Schermo intero</button>
-<button id="jumpBtn" class="hbtn" type="button">Salta</button>
+<div id="bigmap" hidden role="dialog" aria-label="Pianta del museo"><div class="bm-card"><div class="bm-head"><span>Pianta del museo</span><button id="bmClose" type="button">Chiudi</button></div><canvas id="bmCanvas"></canvas><p>Tocca una sala per andarci · la freccia dorata sei tu</p></div></div>
+<div id="fade"></div>
 <div id="joy"><span class="ch u">▲</span><span class="ch d">▲</span><span class="ch l">▲</span><span class="ch r">▲</span><div id="knob"></div></div>
 <div id="focus">
   <div><h2 id="fTitle"></h2><div class="meta" id="fMeta"></div></div>

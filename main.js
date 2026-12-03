@@ -16,6 +16,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
    ========================================================================= */
 
 const DATA = await (await fetch('art.json')).json();
+try { await Promise.race([Promise.all([document.fonts.load('italic 40px "Instrument Serif"'), document.fonts.load('500 20px "IBM Plex Mono"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 await Promise.race([Promise.all(['500 64px "Cormorant Garamond"', 'italic 30px "Cormorant Garamond"', '600 30px "Cormorant Garamond"', '600 30px Inter', '400 25px Inter'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
 
 // ---------- caricamento ----------
@@ -444,12 +445,14 @@ function loadTex(url) { return new Promise(res => loader.load(url, t => { t.colo
 const lowTexP = {};
 const lowTex = id => lowTexP[id] || (lowTexP[id] = track(loadTex('art_s/' + id + '.jpg')));
 
+const TITLES = DATA.titles || {};
+function fitText(c, t, x, y, maxW, size) { let s = size; while (s > 22 && c.measureText(t).width > maxW) { s -= 2; c.font = c.font.replace(/d+px/, s + 'px'); } c.fillText(t, x, y); }
 function makeLabel(id, room) {
   return textTex(320, 200, (c, w, h) => {
     c.fillStyle = '#f7f4ee'; c.fillRect(0, 0, w, h);
-    c.fillStyle = '#1c1a17'; c.font = '600 34px Inter, sans-serif'; c.fillText('Opera n. ' + id, 22, 54);
-    c.font = 'italic 30px "Cormorant Garamond", serif'; c.fillText('Senza titolo', 22, 98);
-    c.fillStyle = '#6d665c'; c.font = '22px Inter, sans-serif'; c.fillText(room.name, 22, 140); c.fillText('Archivio di famiglia', 22, 172);
+    c.fillStyle = '#1c1a17'; c.font = 'italic 40px "Instrument Serif", Georgia, serif'; fitText(c, TITLES[id] || 'Senza titolo', 22, 62, w - 40, 40);
+    c.font = '500 20px "IBM Plex Mono", monospace'; c.fillStyle = '#4a453d'; c.fillText('Inv. ' + id, 22, 102);
+    c.fillStyle = '#6d665c'; c.font = '22px "Instrument Sans", sans-serif'; c.fillText(room.name, 22, 140); c.fillText('Archivio di famiglia', 22, 172);
   });
 }
 function addPainting(R, id, p, rotY, normal, w, h, style, opts = {}) {
@@ -953,7 +956,8 @@ let focus = null, bigMap = false, focusTransition = null, aimed = null;
 addEventListener('keydown', e => {
   keys[e.code] = true; if (!started) return;
   if (e.code === 'KeyE') { if (focus) exitFocus(); else if (aimed) enterFocus(aimed); }
-  if (e.code === 'KeyM') { bigMap = !bigMap; const m = document.getElementById('mini'); m.style.width = m.style.height = bigMap ? 'min(80vh,80vw)' : ''; }
+  if (e.code === 'KeyM') { if (mapOpen) closeMap(); else openMap(); }
+  if (e.code === 'Escape' && mapOpen) { closeMap(); return; }
   if (focus && e.code === 'ArrowRight') stepFocus(1);
   if (focus && e.code === 'ArrowLeft') stepFocus(-1);
   if (e.code === 'Escape') { if (focus) exitFocus(); else { startEl.classList.remove('hide'); enterBtn.textContent = 'Riprendi la visita'; } }
@@ -1057,11 +1061,11 @@ function camForPainting(P) {
   return { pos, q: new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().lookAt(pos, P.center, new THREE.Vector3(0, 1, 0))) };
 }
 function fillFocus(P) {
-  document.getElementById('fTitle').textContent = 'Senza titolo — opera n. ' + P.id;
+  document.getElementById('fTitle').textContent = TITLES[P.id] || 'Senza titolo';
   const list = P.room.paintings, i = list.indexOf(P);
-  document.getElementById('fMeta').textContent = `${P.room.name} · ${i + 1} di ${list.length}`;
+  document.getElementById('fMeta').textContent = `Inv. ${P.id} · ${P.room.name} · ${i + 1} di ${list.length}`;
 }
-function enterFocus(P) { focus = P; setHi(P, true); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; fillFocus(P); focusEl.classList.add('on'); hudEl.style.opacity = 0; }
+function enterFocus(P) { helpEl.classList.remove('on'); focus = P; setHi(P, true); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; fillFocus(P); focusEl.classList.add('on'); hudEl.style.opacity = 0; }
 function stepFocus(dir) { if (!focus) return; const list = focus.room.paintings; const P = list[(list.indexOf(focus) + dir + list.length) % list.length]; focus = P; setHi(P, true); fillFocus(P); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; }
 function exitFocus() {
   if (!focus) return; const P = focus; const sp = spotFor(P, Math.max(2, P.h * 1.4), 0); player.pos.set(sp.x, 0, sp.z); resolve(player.pos, .32);
@@ -1093,6 +1097,55 @@ peoplePromise.then(() => {
 const mini = document.getElementById('mini'), mctx = mini.getContext('2d');
 const promptEl = document.getElementById('prompt'), roomEl = document.getElementById('roomname');
 let curRoom = null, roomToast = 0;
+// ---------- pianta grande: tocca una sala per andarci ----------
+const bmEl = document.getElementById('bigmap'), bmCanvas = document.getElementById('bmCanvas'), bmCtx = bmCanvas.getContext('2d'), fadeEl = document.getElementById('fade');
+let mapOpen = false, bmHover = null, bmBox = null;
+function bmLayout() {
+  const r = bmCanvas.getBoundingClientRect(), dpr = Math.min(devicePixelRatio, 2);
+  bmCanvas.width = Math.round(r.width * dpr); bmCanvas.height = Math.round(r.height * dpr);
+  const pad = 30 * dpr; bmBox = { dpr, r, ...planXf(pad, pad, bmCanvas.width - pad * 2, bmCanvas.height - pad * 2) };
+}
+function drawBig() {
+  if (!bmBox) bmLayout();
+  const c = bmCtx, { s, X, Y, dpr } = bmBox; c.clearRect(0, 0, bmCanvas.width, bmCanvas.height);
+  for (const r of ROOMS) {
+    const x = X(r.x0), y = Y(r.z0), w = (r.x1 - r.x0) * s, h = (r.z1 - r.z0) * s, hov = r === bmHover, here = r === curRoom;
+    c.fillStyle = hov ? 'rgba(227,194,122,.42)' : here ? 'rgba(227,194,122,.2)' : 'rgba(255,255,255,.07)'; c.fillRect(x, y, w, h);
+    c.strokeStyle = hov ? '#e3c27a' : 'rgba(255,255,255,.55)'; c.lineWidth = (hov ? 2.5 : 1.5) * dpr; c.strokeRect(x, y, w, h);
+    const n = r.giant ? '1 opera' : r.art ? DATA.rooms[r.art].ids.length + ' opere' : 'ingresso';
+    c.textAlign = 'center'; c.fillStyle = hov ? '#fff' : 'rgba(243,239,230,.92)';
+    const fs = Math.max(11, Math.min(22, w / 9 / dpr)) * dpr; c.font = `400 ${fs}px "Instrument Serif", Georgia, serif`;
+    const words = r.name.split(' '); const lines = words.length > 2 ? [words.slice(0, 2).join(' '), words.slice(2).join(' ')] : [r.name];
+    lines.forEach((l, i) => c.fillText(l, x + w / 2, y + h / 2 + (i - (lines.length - 1) / 2) * fs * 1.05));
+    c.font = `500 ${Math.max(9, fs * .45)}px "IBM Plex Mono", monospace`; c.fillStyle = 'rgba(227,194,122,.9)'; c.fillText(n.toUpperCase(), x + w / 2, y + h / 2 + (lines.length / 2) * fs * 1.05 + fs * .55);
+  }
+  for (const { p, d } of doorsBuilt.values()) { const horiz = d.s === 'N' || d.s === 'S'; c.fillStyle = 'rgba(16,15,13,1)'; if (horiz) c.fillRect(X(p.x - d.w / 2), Y(p.z) - 4 * dpr, d.w * s, 8 * dpr); else c.fillRect(X(p.x) - 4 * dpr, Y(p.z - d.w / 2), 8 * dpr, d.w * s); }
+  // tu sei qui
+  c.save(); c.translate(X(player.pos.x), Y(player.pos.z)); c.rotate(-player.yaw);
+  c.fillStyle = '#e3c27a'; c.beginPath(); c.moveTo(0, -14 * dpr); c.lineTo(9 * dpr, 10 * dpr); c.lineTo(0, 5 * dpr); c.lineTo(-9 * dpr, 10 * dpr); c.closePath(); c.fill(); c.restore();
+}
+function bmRoomAt(e) {
+  if (!bmBox) return null; const { r, dpr, s } = bmBox;
+  const px = (e.clientX - r.left) * dpr, py = (e.clientY - r.top) * dpr;
+  return ROOMS.find(R => px >= bmBox.X(R.x0) && px <= bmBox.X(R.x1) && py >= bmBox.Y(R.z0) && py <= bmBox.Y(R.z1)) || null;
+}
+function openMap() { if (!started || mapOpen) return; if (focus) exitFocus(); mapOpen = true; helpEl.classList.remove('on'); bmEl.hidden = false; requestAnimationFrame(() => { bmEl.classList.add('on'); bmLayout(); drawBig(); }); }
+function closeMap() { mapOpen = false; bmEl.classList.remove('on'); setTimeout(() => { if (!mapOpen) bmEl.hidden = true; }, 350); }
+function goToRoom(R) {
+  let pos, yaw;
+  if (R.key === 'atrio') { pos = new THREE.Vector3(0, 0, 5.5); yaw = 0; }
+  else { const d = R.doors[0], si = sideInfo(R, d.s); pos = si.pt(d.c, WT + 2.6); yaw = Math.atan2(-si.n.x, -si.n.z); }
+  closeMap(); fadeEl.classList.add('on'); autoWalk = null;
+  setTimeout(() => { player.pos.copy(pos); player.vel.set(0, 0, 0); player.yaw = yaw; player.pitch = 0; setTimeout(() => fadeEl.classList.remove('on'), 120); }, 380);
+}
+mini.style.pointerEvents = 'auto'; mini.style.cursor = 'pointer';
+mini.addEventListener('click', openMap);
+bmCanvas.addEventListener('pointermove', e => { const R = bmRoomAt(e); if (R !== bmHover) { bmHover = R; bmCanvas.style.cursor = R ? 'pointer' : 'default'; drawBig(); } });
+bmCanvas.addEventListener('click', e => { const R = bmRoomAt(e); if (R) goToRoom(R); });
+document.getElementById('bmClose').addEventListener('click', closeMap);
+bmEl.addEventListener('click', e => { if (e.target === bmEl) closeMap(); });
+addEventListener('resize', () => { if (mapOpen) { bmLayout(); drawBig(); } });
+
 function drawMini() {
   mctx.clearRect(0, 0, 460, 460); drawPlan(mctx, 16, 16, 428, 428, { current: curRoom });
   const { X, Y } = planXf(16, 16, 428, 428); mctx.fillStyle = 'rgba(255,255,255,.4)';

@@ -147,7 +147,8 @@ section{padding-block:clamp(64px,10vw,120px)}
 .work:hover .im{transform:translateY(-4px)}
 .work:hover .clip{box-shadow:none}
 .work:hover img{transform:scale(1.05)}
-.work small{display:flex;justify-content:space-between;gap:8px;margin-top:46px;font:400 12.5px var(--mono);color:var(--muted)}
+.work .tt{display:block;margin-top:44px;font:italic 400 22px/1.15 var(--display);color:var(--ink);text-wrap:balance}
+.work small{display:flex;justify-content:space-between;gap:8px;margin-top:6px;font:400 12.5px var(--mono);color:var(--muted)}
 
 /* visita */
 .visit{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:clamp(24px,5vw,64px);align-items:center}
@@ -174,7 +175,7 @@ footer p{margin:.3em 0;max-width:80ch}
 #lbImg{display:block;max-width:min(78vw,1100px);max-height:calc(100vh - 230px);object-fit:contain}
 #lb .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;justify-content:space-between;padding-top:16px;opacity:0;transform:translateY(10px);transition:opacity .5s .15s var(--ease),transform .5s .15s var(--ease)}
 #lb.open .bar{opacity:1;transform:none}
-#lb .bar b{font:400 28px var(--display)}
+#lb .bar b{font:italic 400 30px var(--display)}
 #lb .bar span{font:400 13px var(--mono);color:#b9b6ac;margin-left:10px}
 #lb button{font:500 14px var(--body);color:#f0eee8;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.25);padding:10px 16px;border-radius:999px;cursor:pointer;transition:background .25s}
 #lb button:hover{background:rgba(255,255,255,.18)}
@@ -266,7 +267,7 @@ footer p{margin:.3em 0;max-width:80ch}
 <div id="lb" hidden role="dialog" aria-modal="true" aria-label="Opera ingrandita">
   <div class="stagebox"><div id="lbf" class="fx"><img id="lbImg" alt=""></div></div>
   <div class="bar">
-    <div><b>Senza titolo</b><span id="lbMeta"></span></div>
+    <div><b id="lbTitle">Senza titolo</b><span id="lbMeta"></span></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lbPrev">← Precedente</button><button id="lbNext">Successiva →</button><button id="lbClose">Chiudi</button></div>
   </div>
 </div>
@@ -287,7 +288,7 @@ let works = [], shown = [], cur = 0;
 const FRAMES = ['oro barocco', 'oro antico', 'argento', 'ebano e oro', 'noce', 'rovere', 'bianco da galleria', 'nero sottile', 'passe-partout'];
 const frameOf = id => { let x = 7; for (const ch of id) x = (x * 31 + ch.charCodeAt(0) * 17) % 9973; return x % FRAMES.length; };
 fetch('art.json').then(r => r.json()).then(d => {
-  for (const [k, r] of Object.entries(d.rooms)) for (const id of r.ids) works.push({ id, room:k, w:d.meta[id][0], h:d.meta[id][1] });
+  for (const [k, r] of Object.entries(d.rooms)) for (const id of r.ids) works.push({ id, room:k, w:d.meta[id][0], h:d.meta[id][1], t:(d.titles||{})[id]||'Senza titolo' });
   document.getElementById('rooms').innerHTML = Object.entries(ROOMS).map(([k, r]) => {
     const n = works.filter(w => w.room === k).length;
     return `<a class="room rise" href="#catalogo" data-k="${k}"><div class="frame"><span class="fx fr${frameOf(r.cover)}"><img src="art_s/${r.cover}.jpg" alt="${r.name}" loading="lazy"></span></div>
@@ -309,7 +310,7 @@ function render(k) {
   shown = k === 'all' ? works : works.filter(w => w.room === k);
   document.getElementById('count').textContent = shown.length + (shown.length === 1 ? ' opera' : ' opere');
   document.getElementById('grid').innerHTML = shown.map((w, i) =>
-    `<button class="work" style="--i:${Math.min(i, 30)}" data-i="${i}" aria-label="Apri l'opera ${w.id}"><span class="im fx fr${frameOf(w.id)}"><span class="clip"><img src="art_s/${w.id}.jpg" width="${w.w}" height="${w.h}" alt="Opera n. ${w.id}, ${ROOMS[w.room].name}" loading="lazy"></span></span><small><span>Inv. ${w.id}</span><span>${ROOMS[w.room].name}</span></small></button>`).join('');
+    `<button class="work" style="--i:${Math.min(i, 30)}" data-i="${i}" aria-label="Apri «${w.t}»"><span class="im fx fr${frameOf(w.id)}"><span class="clip"><img src="art_s/${w.id}.jpg" width="${w.w}" height="${w.h}" alt="${w.t}, ${ROOMS[w.room].name}" loading="lazy"></span></span><em class="tt">${w.t}</em><small><span>Inv. ${w.id}</span><span>${ROOMS[w.room].name}</span></small></button>`).join('');
   watchFrames(document.getElementById('grid'));
 }
 
@@ -318,7 +319,7 @@ const lb = document.getElementById('lb'), lbImg = document.getElementById('lbImg
 let fromRect = null;
 function show(i, rect) {
   cur = (i + shown.length) % shown.length; const w = shown[cur];
-  lbImg.src = `art_s/${w.id}.jpg`; lbImg.alt = `Opera n. ${w.id}`; lbImg.onload = () => fitFrame(lbf); ro.observe(lbf);
+  lbImg.src = `art_s/${w.id}.jpg`; lbImg.alt = w.t; document.getElementById('lbTitle').textContent = w.t; lbImg.onload = () => fitFrame(lbf); ro.observe(lbf);
   const hi = new Image(); hi.onload = () => { if (shown[cur] === w) lbImg.src = hi.src; }; hi.src = `art/${w.id}.jpg`;
   lbf.className = 'fx fr' + frameOf(w.id);
   document.getElementById('lbMeta').textContent = `Inv. ${w.id} · ${ROOMS[w.room].name} · cornice ${FRAMES[frameOf(w.id)]} · ${cur + 1} di ${shown.length}`;
@@ -358,7 +359,6 @@ document.querySelectorAll('.go-museo').forEach(a => a.addEventListener('click', 
 }));
 addEventListener('pageshow', () => document.getElementById('veil').classList.remove('go'));
 </script>
-
 
 
 </html>
