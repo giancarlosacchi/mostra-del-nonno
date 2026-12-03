@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Diagnosi museo</title>
+<style>
+  body{margin:0;background:#14110e;color:#f3ede2;font:15px/1.5 system-ui,-apple-system,sans-serif;padding:16px}
+  h1{font:600 20px system-ui;margin:0 0 6px}
+  p{color:#b9b0a2;margin:0 0 14px}
+  #log{font:12.5px/1.55 ui-monospace,Menlo,monospace;white-space:pre-wrap;word-break:break-word;background:#0b0a09;border:1px solid #333;border-radius:10px;padding:12px}
+  .ok{color:#9fe0a0}.ko{color:#ff9b8c}.mid{color:#ffd37a}
+  button{font:600 15px system-ui;padding:12px 18px;border-radius:999px;border:0;margin:0 8px 12px 0;background:#d8b46a;color:#1a140c}
+  button.sec{background:#333;color:#eee}
+  iframe{width:100%;height:340px;border:1px solid #333;border-radius:10px;margin-top:12px;background:#000}
+</style>
+</head>
+<body>
+<h1>Diagnosi del museo</h1>
+<p>Tocca «Avvia la prova» e aspetta circa un minuto. Poi fai uno screenshot di tutto il riquadro e mandalo. Se la pagina si ricarica da sola, riaprila: il resoconto resta salvato.</p>
+<button id="go">Avvia la prova</button><button class="sec" id="goLite">Prova versione leggera</button><button class="sec" id="clr">Cancella resoconto</button>
+<div id="log"></div>
+<div id="frameBox"></div>
+<script>
+const KEY = 'diag-log';
+const logEl = document.getElementById('log');
+let lines = [];
+try { lines = JSON.parse(localStorage.getItem(KEY) || '[]'); } catch (e) {}
+const t0 = Date.now();
+function save() { try { localStorage.setItem(KEY, JSON.stringify(lines.slice(-120))); } catch (e) {} }
+function draw() { logEl.innerHTML = lines.map(l => `<span class="${l.c || ''}">${l.t.replace(/[<&]/g, s => s === '<' ? '&lt;' : '&amp;')}</span>`).join('\n'); }
+function log(t, c) { lines.push({ t, c }); save(); draw(); }
+if (lines.length) { lines.push({ t: '— pagina riaperta (se non l\'hai ricaricata tu, Safari l\'ha chiusa) —', c: 'mid' }); save(); }
+draw();
+document.getElementById('clr').onclick = () => { lines = []; save(); draw(); };
+
+window.addEventListener('error', e => log('ERRORE pagina: ' + e.message + ' ' + (e.filename || '') + ':' + (e.lineno || ''), 'ko'));
+
+let MODE = "completo";
+document.getElementById("goLite").onclick = () => { MODE = "leggero"; document.getElementById("go").onclick(); };
+document.getElementById("go").onclick = async function () {
+  lines.push({ t: '=== nuova prova ' + new Date().toLocaleTimeString() + ' ===', c: 'mid' }); save(); draw();
+  const ua = navigator.userAgent;
+  log('Dispositivo: ' + ua);
+  log(`Schermo ${screen.width}x${screen.height} · finestra ${innerWidth}x${innerHeight} · dpr ${devicePixelRatio} · touch ${navigator.maxTouchPoints}`);
+  const chk = (name, fn) => { try { const r = fn(); log((r ? '✔ ' : '✘ ') + name + (typeof r === 'string' ? ': ' + r : ''), r ? 'ok' : 'ko'); return r; } catch (e) { log('✘ ' + name + ': ' + e.message, 'ko'); return false; } };
+  chk('importmap supportato', () => HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'));
+  chk('OffscreenCanvas 2D', () => typeof OffscreenCanvas !== 'undefined' && !!new OffscreenCanvas(8, 8).getContext('2d'));
+  chk('localStorage', () => { localStorage.setItem('x', '1'); localStorage.removeItem('x'); return true; });
+  chk('WebGL2', () => {
+    const c = document.createElement('canvas'), gl = c.getContext('webgl2'); if (!gl) return false;
+    const dbg = gl.getExtension('WEBGL_debug_renderer_info');
+    const r = `max texture ${gl.getParameter(gl.MAX_TEXTURE_SIZE)} · ${dbg ? gl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) : 'gpu ?'}`;
+    gl.getExtension('WEBGL_lose_context')?.loseContext(); return r;
+  });
+  try {
+    const s = performance.now();
+    const THREE = await import('https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js');
+    log('✔ motore 3D (three.js ' + THREE.REVISION + ') scaricato in ' + Math.round(performance.now() - s) + ' ms', 'ok');
+  } catch (e) { log('✘ motore 3D non caricato: ' + e.message, 'ko'); }
+  for (const f of ['art.json', 'people2/anims.json', 'tex/museum_1k.hdr']) {
+    try { const r = await fetch(f, { method: 'HEAD' }); log((r.ok ? '✔ ' : '✘ ') + f + ' ' + r.status, r.ok ? 'ok' : 'ko'); } catch (e) { log('✘ ' + f + ': ' + e.message, 'ko'); }
+  }
+  log("Avvio il museo qui sotto (versione " + MODE + ")…", "mid");
+  const box = document.getElementById('frameBox'); box.innerHTML = '';
+  const fr = document.createElement('iframe'); fr.src = "museo.html?" + MODE + "&diag=" + Date.now(); MODE = "completo"; box.appendChild(fr);
+  let lastRun = '', lastErr = '', lastLoad = '', entered = false;
+  const started = Date.now();
+  const poll = setInterval(() => {
+    let d; try { d = fr.contentDocument; } catch (e) { return; }
+    if (!d) return;
+    let run = ''; try { run = localStorage.getItem('museo-run') || ''; } catch (e) {}
+    if (run && run !== lastRun) { lastRun = run; log('fase del museo: ' + run); }
+    const ld = d.getElementById('pct')?.textContent || '';
+    if (ld && ld !== lastLoad && /(0|5)%$/.test(ld)) { lastLoad = ld; log('caricamento ' + ld); }
+    const boxes = [...d.querySelectorAll('body > div')].filter(x => /Errore|Risorsa|memoria/.test(x.textContent)).map(x => x.textContent.replace('(tocca per chiudere)', '').trim());
+    const er = [d.getElementById('err') && !d.getElementById('err').hidden ? d.getElementById('err').textContent : '', ...boxes].filter(Boolean).join(' | ');
+    if (er && er !== lastErr) { lastErr = er; log('MESSAGGIO DEL MUSEO: ' + er, 'ko'); }
+    const btn = d.getElementById('enter');
+    if (!entered && btn && btn.classList.contains('ready')) {
+      entered = true; log('✔ museo caricato in ' + Math.round((Date.now() - started) / 1000) + ' s, entro…', 'ok');
+      btn.click();
+      const w = fr.contentWindow; const f0 = w.DBG ? w.DBG.frames : 0;
+      setTimeout(() => { const ww = fr.contentWindow; log(ww.DBG ? `✔ dopo 8 s: ${ww.DBG.frames - f0} fotogrammi disegnati, ${ww.DBG.people.length} persone` : '✘ museo non avviato', ww.DBG ? 'ok' : 'ko'); }, 8000);
+      setTimeout(() => { clearInterval(poll); log('=== prova finita: fai lo screenshot ===', 'mid'); }, 45000);
+    }
+    if (Date.now() - started > 120000) { clearInterval(poll); log('✘ dopo 2 minuti il museo non è ancora pronto', 'ko'); }
+  }, 500);
+};
+</script>
+</body>
+</html>
