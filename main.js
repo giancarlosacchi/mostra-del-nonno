@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
    LA MOSTRA DEL NONNO — versione 2 (realistica)
    ========================================================================= */
 
-const DATA = await (await fetch('art.json?v=3')).json();
+const DATA = await (await fetch('art.json?v=4')).json();
 try { await Promise.race([Promise.all([document.fonts.load('italic 40px "Instrument Serif"'), document.fonts.load('500 20px "IBM Plex Mono"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 await Promise.race([Promise.all(['500 64px "Cormorant Garamond"', 'italic 30px "Cormorant Garamond"', '600 30px "Cormorant Garamond"', '600 30px Inter', '400 25px Inter'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
 
@@ -38,9 +38,19 @@ function track(p) { loadTotal++; updateLoad(); return p.finally(() => { loadDone
 
 // ---------- renderer / scena ----------
 const canvas = document.getElementById('c');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
-let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? 1.1 : 1.25);
+// Se la visita precedente si e' interrotta (Safari ha chiuso la pagina per memoria), si riparte in versione leggera
+const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+const prevRun = store.get('museo-run');
+if (IS_TOUCH && prevRun) store.set('museo-lite', '1');
+if (/[?&]completo/.test(location.search)) store.set('museo-lite', null);
+const LITE = IS_TOUCH && (store.get('museo-lite') === '1' || /[?&]leggero/.test(location.search));
+const stage = s => store.set('museo-run', s);
+addEventListener('pagehide', () => store.set('museo-run', null));
+document.addEventListener('visibilitychange', () => { if (document.hidden) store.set('museo-run', null); else stage('visita'); });
+stage('caricamento');
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? (LITE ? .85 : 1) : 1.25);
 // iPad/iPhone: Safari chiude la pagina se la grafica supera ~1 GB, quindi rimpiccioliamo le immagini grandi
 if (IS_TOUCH) {
   const shrink = (t, cap) => {
@@ -48,7 +58,7 @@ if (IS_TOUCH) {
     const k = cap / mx, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
     c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true;
   };
-  const capFor = url => /(_nor|_rough|_n)\.jpg/.test(url) ? 512 : /(^|\/)art\//.test(url) ? 1400 : 1024;
+  const capFor = url => /(_nor|_rough|_n)\.jpg/.test(url) ? (LITE ? 256 : 512) : /(^|\/)art\//.test(url) ? (LITE ? 1024 : 1400) : (LITE ? 512 : 1024);
   const origLoad = THREE.TextureLoader.prototype.load;
   THREE.TextureLoader.prototype.load = function (url, onLoad, onProgress, onError) {
     return origLoad.call(this, url, t => { shrink(t, capFor(url)); onLoad && onLoad(t); }, onProgress, onError);
@@ -59,7 +69,7 @@ renderer.setSize(innerWidth, innerHeight);
 renderer.toneMapping = THREE.AgXToneMapping;
 renderer.toneMappingExposure = 1.15;
 renderer.outputColorSpace = THREE.SRGBColorSpace;
-renderer.shadowMap.enabled = true;
+renderer.shadowMap.enabled = !LITE;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 
 const scene = new THREE.Scene();
@@ -88,11 +98,13 @@ for (let i = 0; i < 6; i++) { const s = new THREE.SpotLight(0xffefd6, 0, 9, .45,
 // post-processing: occlusione ambientale (ombre di contatto negli angoli, sotto panche e cornici)
 const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
-const gtao = new GTAOPass(scene, camera, innerWidth, innerHeight);
-gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
-gtao.blendIntensity = 0.85;
-if (IS_TOUCH) gtao.enabled = false;
-composer.addPass(gtao);
+// su iPad/iPhone l'occlusione non si crea nemmeno: occupa 4 immagini grandi quanto lo schermo
+const gtao = IS_TOUCH ? { enabled: false } : new GTAOPass(scene, camera, innerWidth, innerHeight);
+if (!IS_TOUCH) {
+  gtao.updateGtaoMaterial({ radius: .45, distanceExponent: 1.4, thickness: 1.2, scale: 1.0, samples: 12 });
+  gtao.blendIntensity = 0.85;
+  composer.addPass(gtao);
+}
 composer.addPass(new OutputPass());
 const filmPass = new ShaderPass({
   uniforms: { tDiffuse: { value: null }, uTime: { value: 0 } },
@@ -722,9 +734,9 @@ function drawPlan(c, x, y, w, h, o = {}) {
 // =========================================================================
 //   PERSONE REALISTICHE (Microsoft Rocketbox, licenza MIT)
 // =========================================================================
-const AV_F = IS_TOUCH ? ['Female_Adult_01', 'Female_Adult_07', 'Female_Adult_09'] : ['Female_Adult_01', 'Female_Adult_02', 'Female_Adult_07', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_17'];
-const AV_M = IS_TOUCH ? ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06'] : ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_16'];
-const AV_K = IS_TOUCH ? ['Female_Child_01', 'Male_Child_01'] : ['Female_Child_01', 'Male_Child_01', 'Male_Child_02'];
+const AV_F = IS_TOUCH ? ['Female_Adult_07', 'Female_Adult_09'] : ['Female_Adult_01', 'Female_Adult_02', 'Female_Adult_07', 'Female_Adult_09', 'Female_Adult_15', 'Female_Adult_17'];
+const AV_M = IS_TOUCH ? ['Male_Adult_02', 'Male_Adult_03'] : ['Male_Adult_02', 'Male_Adult_03', 'Male_Adult_06', 'Male_Adult_08', 'Male_Adult_14', 'Male_Adult_16'];
+const AV_K = IS_TOUCH ? ['Female_Child_01'] : ['Female_Child_01', 'Male_Child_01', 'Male_Child_02'];
 const AV = {}, CLIPS = {};
 const gltfL = new GLTFLoader();
 // modelli: geometria in un file di dati (base64) + texture come immagini normali
@@ -758,7 +770,7 @@ function dressModel(n, scene) {
   });
 }
 const loadErrors = [];
-const peoplePromise = Promise.allSettled([
+const peoplePromise = LITE ? Promise.resolve([]) : Promise.allSettled([
   ...[...AV_F, ...AV_M, ...AV_K, 'Security_Male_01'].map(n => track(loadModel('people2/' + n + '.json').then(g => { dressModel(n, g.scene); AV[n] = g.scene; }).catch(e => { loadErrors.push(n + ': ' + e.message); throw e; }))),
   track(loadModel('people2/anims.json').then(g => { for (const c of g.animations) CLIPS[c.name] = c; }).catch(e => { loadErrors.push('animazioni: ' + e.message); throw e; })),
 ]);
@@ -931,7 +943,7 @@ function populate() {
   // atrio: receptionist
   spawn('Female_Adult_07', 5, 4.85, Math.PI, 'f_idle_neutral_01', { kind: 'static' });
   addBenchSitter(R.atrio.benchSpots[0], 1, .3);
-  for (let i = 0; i < (IS_TOUCH ? 7 : 12); i++) addWalker();
+  for (let i = 0; i < (IS_TOUCH ? 5 : 12); i++) addWalker();
 }
 
 function updatePeople(dt, camPos) {
@@ -1061,7 +1073,7 @@ function clickAt(x, y) {
 }
 enterBtn.addEventListener('click', () => {
   if (!started) {
-    started = true; player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
+    started = true; stage('visita'); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
     // volo morbido dalla vista d'ingresso all'altezza degli occhi
     focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.2 };
     setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
@@ -1086,9 +1098,9 @@ function fillFocus(P) {
   document.getElementById('fMeta').textContent = `Inv. ${P.id} · ${P.room.name} · ${i + 1} di ${list.length}`;
 }
 function enterFocus(P) { helpEl.classList.remove('on'); focus = P; setHi(P, true); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; fillFocus(P); focusEl.classList.add('on'); hudEl.style.opacity = 0; }
-function stepFocus(dir) { if (!focus) return; const list = focus.room.paintings; const P = list[(list.indexOf(focus) + dir + list.length) % list.length]; focus = P; setHi(P, true); fillFocus(P); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; }
+function stepFocus(dir) { if (!focus) return; const list = focus.room.paintings; const P = list[(list.indexOf(focus) + dir + list.length) % list.length]; if (IS_TOUCH) setHi(focus, false); focus = P; setHi(P, true); fillFocus(P); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; }
 function exitFocus() {
-  if (!focus) return; const P = focus; const sp = spotFor(P, Math.max(2, P.h * 1.4), 0); player.pos.set(sp.x, 0, sp.z); resolve(player.pos, .32);
+  if (!focus) return; const P = focus; if (IS_TOUCH) setHi(P, false); const sp = spotFor(P, Math.max(2, P.h * 1.4), 0); player.pos.set(sp.x, 0, sp.z); resolve(player.pos, .32);
   player.yaw = Math.atan2(-(P.center.x - sp.x), -(P.center.z - sp.z)); player.pitch = 0;
   focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true };
   focus = null; focusEl.classList.remove('on'); hudEl.style.opacity = 1;
@@ -1110,7 +1122,8 @@ peoplePromise.then(() => {
     }
   } catch (e) { loadErrors.push('persone: ' + e.message); }
   if (loadErrors.length) showError('Alcune persone non sono state caricate (' + loadErrors.length + '). Il museo funziona lo stesso.');
-  peopleReady = true; updateLoad();
+  peopleReady = true; updateLoad(); stage('pronto');
+  if (LITE) showError(prevRun ? `La volta scorsa l'iPad ha chiuso il museo (fase: ${prevRun}). Ora parte la versione leggera, senza visitatori.` : 'Versione leggera: senza visitatori.');
 });
 
 // ---------- HUD ----------
@@ -1178,7 +1191,7 @@ function onRoomChange(R) {
   curRoom = R; roomEl.querySelector('span').textContent = R.name; roomEl.querySelector('small').textContent = R.key === 'atrio' ? 'Ingresso' : 'Sala';
   roomEl.classList.add('on'); roomToast = 3.2;
   const near = new Set([R.key, ...(adj[R.key] || []).map(e => e.to.key)]);
-  for (const P of paintings) setHi(P, P.room.key === R.key || (near.has(P.room.key) && P.room.paintings.length < 22));
+  for (const P of paintings) setHi(P, IS_TOUCH ? P === focus : P.room.key === R.key || (near.has(P.room.key) && P.room.paintings.length < 22));
 }
 let spotT = 0;
 function updateSpots(camPos) {
