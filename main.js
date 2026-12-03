@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
    LA MOSTRA DEL NONNO — versione 2 (realistica)
    ========================================================================= */
 
-const DATA = await (await fetch('art.json?v=4')).json();
+const DATA = await (await fetch('art.json?v=5')).json();
 try { await Promise.race([Promise.all([document.fonts.load('italic 40px "Instrument Serif"'), document.fonts.load('500 20px "IBM Plex Mono"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 await Promise.race([Promise.all(['500 64px "Cormorant Garamond"', 'italic 30px "Cormorant Garamond"', '600 30px "Cormorant Garamond"', '600 30px Inter', '400 25px Inter'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
 
@@ -31,9 +31,25 @@ function updateLoad() {
   dispatchEvent(new CustomEvent('museoload', { detail: { pct, ready } }));
   if (ready) { enterBtn.disabled = false; enterBtn.textContent = started ? 'Riprendi la visita' : 'Entra nel museo'; }
 }
-function showError(msg) { const el = document.getElementById('err'); if (el) { el.textContent = msg; el.hidden = false; } }
-addEventListener('error', e => showError('Errore: ' + (e.message || 'risorsa non caricata')));
-addEventListener('unhandledrejection', e => showError('Errore: ' + (e.reason?.message || e.reason)));
+// errori: messaggio completo (file, riga, fase) visibile anche durante la visita, per capire cosa succede su iPad
+let errBox = null, errCount = 0;
+function showError(msg) {
+  const el = document.getElementById('err'); if (el) { el.textContent = msg; el.hidden = false; }
+  if (!errBox) { errBox = document.createElement('div'); errBox.style.cssText = 'position:fixed;left:12px;right:12px;top:max(12px,env(safe-area-inset-top,0px));z-index:9999;padding:12px 14px;border-radius:12px;background:rgba(40,10,6,.92);color:#ffd9d2;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'; errBox.onclick = () => errBox.remove(); }
+  errBox.textContent = msg + '\n(tocca per chiudere)'; if (!errBox.isConnected) document.body.appendChild(errBox);
+}
+const errText = (err, where) => {
+  const ua = (navigator.userAgent.match(/OS ([\d_]+)/) || [])[1];
+  const st = err && err.stack ? String(err.stack).split('\n').slice(0, 3).join('\n') : '';
+  let fase = '?'; try { fase = localStorage.getItem('museo-run') || '?'; } catch (e) {}
+  return `Errore${where ? ' (' + where + ')' : ''}: ${err && err.message ? err.message : err}\n${st}\nfase: ${fase}${ua ? ' · iOS ' + ua.replace(/_/g, '.') : ''}`;
+};
+addEventListener('error', e => {
+  if (e.target && e.target !== window && (e.target.src || e.target.href)) { showError('Risorsa non caricata: ' + (e.target.src || e.target.href)); return; }
+  if (++errCount > 3) return;
+  showError(e.error ? errText(e.error) : `Errore: ${e.message || '?'} ${e.filename ? '· ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno : ''}`);
+}, true);
+addEventListener('unhandledrejection', e => { if (++errCount > 3) return; showError(errText(e.reason, 'promessa')); });
 function track(p) { loadTotal++; updateLoad(); return p.finally(() => { loadDone++; updateLoad(); }); }
 
 // ---------- renderer / scena ----------
@@ -50,6 +66,11 @@ addEventListener('pagehide', () => store.set('museo-run', null));
 document.addEventListener('visibilitychange', () => { if (document.hidden) store.set('museo-run', null); else stage('visita'); });
 stage('caricamento');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' });
+canvas.addEventListener('webglcontextlost', e => {
+  e.preventDefault(); store.set('museo-lite', '1'); store.set('museo-run', null);
+  showError('La memoria grafica del dispositivo si è esaurita. Ricarica la pagina: il museo ripartirà in versione leggera.');
+  if (errBox) { const b = document.createElement('button'); b.textContent = 'Ricarica ora'; b.style.cssText = 'display:block;margin-top:10px;padding:10px 16px;border-radius:999px;border:0;font:600 14px system-ui'; b.onclick = ev => { ev.stopPropagation(); location.reload(); }; errBox.appendChild(b); }
+}, false);
 let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? (LITE ? .85 : 1) : 1.25);
 // iPad/iPhone: Safari chiude la pagina se la grafica supera ~1 GB, quindi rimpiccioliamo le immagini grandi
 if (IS_TOUCH) {
@@ -1259,7 +1280,12 @@ function adapt(dt) {
   if (document.hidden || qLevel >= 3) return; qAcc += dt; qN++;
   if (qAcc > 4) { const fps = qN / qAcc; qAcc = 0; qN = 0; if (fps < 36 && fps > 4) { qLevel++; if (qLevel === 1) { gtao.enabled = false; } else if (qLevel === 2) { pixelRatio = 1; renderer.setPixelRatio(1); composer.setPixelRatio(1); } else { pixelRatio = .8; renderer.setPixelRatio(.8); composer.setPixelRatio(.8); } } }
 }
+let tickErr = 0;
 function tick() {
+  try { tickBody(); } catch (e) { if (tickErr++ < 1) showError(errText(e, 'disegno')); }
+  requestAnimationFrame(tick);
+}
+function tickBody() {
   frames++;
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   if (started && !focus && !focusTransition) {
@@ -1320,7 +1346,6 @@ function tick() {
   updateDust(dt, t); filmPass.uniforms.uTime.value = t;
   if (started && !focus && player.speed > .35) { const st = Math.floor(player.phase / Math.PI); if (st !== lastStep) { lastStep = st; footstep(); } }
   composer.render(dt);
-  requestAnimationFrame(tick);
 }
 const camTmp = { pos: new THREE.Vector3(), q: new THREE.Quaternion() };
 const eul = new THREE.Euler(0, 0, 0, 'YXZ');
