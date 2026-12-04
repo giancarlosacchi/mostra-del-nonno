@@ -80,7 +80,7 @@ canvas.addEventListener('webglcontextlost', e => {
   showError('La memoria grafica del dispositivo si è esaurita. Ricarica la pagina: il museo ripartirà in versione leggera.');
   if (errBox) { const b = document.createElement('button'); b.textContent = 'Ricarica ora'; b.style.cssText = 'display:block;margin-top:10px;padding:10px 16px;border-radius:999px;border:0;font:600 14px system-ui'; b.onclick = ev => { ev.stopPropagation(); location.reload(); }; errBox.appendChild(b); }
 }, false);
-let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? (LITE ? .85 : 1) : 1.25);
+let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? (LITE ? 1 : 1.5) : 1.25);
 // iPad/iPhone: Safari chiude la pagina se la grafica supera ~1 GB, quindi rimpiccioliamo le immagini grandi
 if (IS_TOUCH) {
   const shrink = (t, cap) => {
@@ -1163,9 +1163,9 @@ function fillFocus(P) {
   document.getElementById('fMeta').textContent = `Inv. ${P.id} · ${P.room.name} · ${i + 1} di ${list.length}`;
 }
 function enterFocus(P) { helpEl.classList.remove('on'); focus = P; setHi(P, true); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; fillFocus(P); focusEl.classList.add('on'); hudEl.style.opacity = 0; }
-function stepFocus(dir) { if (!focus) return; const list = focus.room.paintings; const P = list[(list.indexOf(focus) + dir + list.length) % list.length]; if (IS_TOUCH) setHi(focus, false); focus = P; setHi(P, true); fillFocus(P); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; }
+function stepFocus(dir) { if (!focus) return; const list = focus.room.paintings; const P = list[(list.indexOf(focus) + dir + list.length) % list.length]; focus = P; setHi(P, true); fillFocus(P); focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: camForPainting(P), t: 0, back: false }; }
 function exitFocus() {
-  if (!focus) return; const P = focus; if (IS_TOUCH) setHi(P, false); const sp = spotFor(P, Math.max(2, P.h * 1.4), 0); player.pos.set(sp.x, 0, sp.z); resolve(player.pos, .32);
+  if (!focus) return; const P = focus; const sp = spotFor(P, Math.max(2, P.h * 1.4), 0); player.pos.set(sp.x, 0, sp.z); resolve(player.pos, .32);
   player.yaw = Math.atan2(-(P.center.x - sp.x), -(P.center.z - sp.z)); player.pitch = 0;
   focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true };
   focus = null; focusEl.classList.remove('on'); hudEl.style.opacity = 1;
@@ -1257,8 +1257,18 @@ function onRoomChange(R) {
   curRoom = R; roomEl.querySelector('span').textContent = R.name; roomEl.querySelector('small').textContent = R.key === 'atrio' ? 'Ingresso' : 'Sala';
   roomEl.classList.add('on'); roomToast = 3.2;
   const near = new Set([R.key, ...(adj[R.key] || []).map(e => e.to.key)]);
-  for (const P of paintings) setHi(P, IS_TOUCH ? P === focus : P.room.key === R.key || (near.has(P.room.key) && P.room.paintings.length < 22));
+  if (IS_TOUCH) { touchHi(); return; }
+  for (const P of paintings) setHi(P, P.room.key === R.key || (near.has(P.room.key) && P.room.paintings.length < 22));
 }
+// iPhone/iPad: alta definizione per i quadri piu' vicini (ognuno ~4 MB di memoria grafica), gli altri restano leggeri
+const HI_N = LITE ? 8 : 16;
+function touchHi() {
+  const pp = player.pos;
+  const byDist = paintings.filter(P => !P.giant).map(P => [P, (P.center.x - pp.x) ** 2 + (P.center.z - pp.z) ** 2]).sort((a, b) => a[1] - b[1]);
+  const keep = new Set(byDist.slice(0, HI_N).filter(x => x[1] < 22 * 22).map(x => x[0])); if (focus) keep.add(focus);
+  for (const P of paintings) if (!P.giant) setHi(P, keep.has(P));
+}
+if (IS_TOUCH) setInterval(() => { if (started) try { touchHi(); } catch (e) {} }, 700);
 let spotT = 0;
 function updateSpots(camPos) {
   const cand = paintings.filter(P => P.center.distanceToSquared(camPos) < 15 * 15 && !P.giant).sort((a, b) => a.center.distanceToSquared(camPos) - b.center.distanceToSquared(camPos)).slice(0, SPOTS.length);

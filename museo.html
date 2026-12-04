@@ -203,6 +203,18 @@
 })();
 </script>
 <script>
+// iPhone/iPad: Safari ignora user-scalable=no, quindi blocchiamo a mano lo zoom della pagina
+// (due dita, doppio tocco): le dita servono per camminare e guardarsi intorno, non per ingrandire.
+(function () {
+  var stop = function (e) { e.preventDefault(); };
+  ['gesturestart', 'gesturechange', 'gestureend'].forEach(function (t) { document.addEventListener(t, stop, { passive: false }); });
+  document.addEventListener('touchmove', function (e) { if (e.touches.length > 1 || e.scale !== undefined && e.scale !== 1) e.preventDefault(); }, { passive: false });
+  var lastEnd = 0;
+  document.addEventListener('touchend', function (e) { var now = Date.now(); if (now - lastEnd < 320 && e.target.tagName !== 'BUTTON' && e.target.tagName !== 'A') e.preventDefault(); lastEnd = now; }, { passive: false });
+  document.documentElement.style.touchAction = 'none';
+})();
+</script>
+<script>
 // Piano B: se il dispositivo non puo' mostrare il museo 3D, invece di una pagina rotta si offre la mostra sfogliabile
 (function () {
   var why = '';
@@ -221,6 +233,6 @@
   try { localStorage.removeItem('museo-run'); } catch (e) {}
 })();
 </script>
-<script type="module">if (!window.__planB) import('./main.js?v=7').catch(e => { const el = document.getElementById('err'); el.hidden = false; el.textContent = 'Il museo non si è avviato: ' + (e && e.message || e); });</script>
+<script type="module">if (!window.__planB) import('./main.js?v=8').catch(e => { const el = document.getElementById('err'); el.hidden = false; el.textContent = 'Il museo non si è avviato: ' + (e && e.message || e); });</script>
 </body>
 </html>
