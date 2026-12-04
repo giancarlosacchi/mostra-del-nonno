@@ -50,7 +50,16 @@ addEventListener('error', e => {
   showError(e.error ? errText(e.error) : `Errore: ${e.message || '?'} ${e.filename ? '· ' + e.filename.split('/').pop() + ':' + e.lineno + ':' + e.colno : ''}`);
 }, true);
 addEventListener('unhandledrejection', e => { if (++errCount > 3) return; showError(errText(e.reason, 'promessa')); });
-function track(p) { loadTotal++; updateLoad(); return p.finally(() => { loadDone++; updateLoad(); }); }
+// tempo massimo per ogni file: se su iPhone un file non risponde, il pulsante Entra si attiva comunque
+const TMO = +(new URLSearchParams(location.search).get('tmo')) || 20000;
+const stuck = [];
+function track(p, name) {
+  loadTotal++; updateLoad(); let done = false;
+  const fin = () => { if (done) return; done = true; loadDone++; updateLoad(); };
+  p.then(fin, fin);
+  setTimeout(() => { if (!done) { stuck.push(name || '?'); fin(); } }, TMO);
+  return p;
+}
 
 // ---------- renderer / scena ----------
 const canvas = document.getElementById('c');
@@ -517,7 +526,7 @@ const loader = new THREE.TextureLoader();
 const paintings = [], canvasMeshes = [];
 function loadTex(url) { return new Promise(res => loader.load(url, t => { t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = MAXANISO; res(t); }, undefined, () => res(null))); }
 const lowTexP = {};
-const lowTex = id => lowTexP[id] || (lowTexP[id] = track(loadTex('art_s/' + id + '.jpg')));
+const lowTex = id => lowTexP[id] || (lowTexP[id] = track(loadTex('art_s/' + id + '.jpg'), 'quadro ' + id));
 
 const TITLES = DATA.titles || {};
 function fitText(c, t, x, y, maxW, size) { let s = size; while (s > 22 && c.measureText(t).width > maxW) { s -= 2; c.font = c.font.replace(/d+px/, s + 'px'); } c.fillText(t, x, y); }
@@ -820,7 +829,7 @@ function dressModel(n, scene) {
 }
 const loadErrors = [];
 const peoplePromise = LITE ? Promise.resolve([]) : Promise.allSettled([
-  ...[...AV_F, ...AV_M, ...AV_K, 'Security_Male_01'].map(n => track(loadModel('people2/' + n + '.json').then(g => { dressModel(n, g.scene); AV[n] = g.scene; }).catch(e => { loadErrors.push(n + ': ' + e.message); throw e; }))),
+  ...[...AV_F, ...AV_M, ...AV_K, 'Security_Male_01'].map(n => track(loadModel('people2/' + n + '.json').then(g => { dressModel(n, g.scene); AV[n] = g.scene; }).catch(e => { loadErrors.push(n + ': ' + e.message); throw e; }), n)),
   track(loadModel('people2/anims.json').then(g => { for (const c of g.animations) CLIPS[c.name] = c; }).catch(e => { loadErrors.push('animazioni: ' + e.message); throw e; })),
 ]);
 const isKid = n => /Child/.test(n), isFemale = n => /Female/.test(n);
@@ -1120,15 +1129,22 @@ function clickAt(x, y) {
   if (p.painting && p.dist < 30) { autoWalk = null; enterFocus(p.painting); return; }
   if (p.floor && roomAt(p.floor.x, p.floor.z)) { autoWalk = { t: p.floor.setY(0), stuck: 0, last: player.pos.clone() }; walkMark.position.set(p.floor.x, .02, p.floor.z); walkMark.visible = true; helpEl.classList.remove('on'); }
 }
-enterBtn.addEventListener('click', () => {
+function doEnter() {
+  startEl.classList.add('hide');
+  try {
   if (!started) {
     started = true; stage('visita'); setTimeout(() => store.set('museo-crash', null), 20000); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
     // volo morbido dalla vista d'ingresso all'altezza degli occhi
     focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.2 };
     setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
   }
-  startEl.classList.add('hide'); initAudio(); if (audio && audio.ac.state === 'suspended') audio.ac.resume();
-});
+  } catch (e) { showError(errText(e, 'entrata')); }
+  try { initAudio(); if (audio && audio.ac.state === 'suspended') audio.ac.resume(); } catch (e) {}
+}
+let lastEnter = 0;
+const tapEnter = e => { if (enterBtn.disabled) return; const now = performance.now(); if (now - lastEnter < 600) return; lastEnter = now; if (e.type === 'touchend') e.preventDefault(); doEnter(); };
+enterBtn.addEventListener('click', tapEnter);
+enterBtn.addEventListener('touchend', tapEnter, { passive: false });
 document.getElementById('prompt').addEventListener('click', () => { if (aimed) enterFocus(aimed); });
 
 // ---------- osserva un quadro ----------
@@ -1164,7 +1180,8 @@ buildDoorFrames(); buildGraph();
 for (const R of ROOMS) if (R.art) hangRoom(R);
 furnish(); atrioDecor();
 updateLoad();
-peoplePromise.then(() => {
+Promise.race([peoplePromise, new Promise(r => setTimeout(r, TMO * 1.5))]).then(() => {
+  if (stuck.length) showError('Alcuni file non hanno risposto in tempo (' + stuck.slice(0, 6).join(', ') + '). Il museo si apre lo stesso.');
   try {
     if (Object.keys(CLIPS).length && Object.keys(AV).length >= AV_F.length + AV_M.length + AV_K.length + 1) {
       populate();
