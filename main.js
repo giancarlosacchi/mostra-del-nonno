@@ -1139,7 +1139,6 @@ function doEnter() {
     setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
   }
   } catch (e) { showError(errText(e, 'entrata')); }
-  try { initAudio(); if (audio && audio.ac.state === 'suspended') audio.ac.resume(); } catch (e) {}
 }
 let lastEnter = 0;
 const tapEnter = e => { if (enterBtn.disabled) return; const now = performance.now(); if (now - lastEnter < 600) return; lastEnter = now; if (e.type === 'touchend') e.preventDefault(); doEnter(); };
@@ -1245,12 +1244,44 @@ document.getElementById('bmClose').addEventListener('click', closeMap);
 bmEl.addEventListener('click', e => { if (e.target === bmEl) closeMap(); });
 addEventListener('resize', () => { if (mapOpen) { bmLayout(); drawBig(); } });
 
+// mappetta rotonda tipo radar: centrata su di te, girata dove guardi, mostra solo i dintorni
+// e si "disegna" man mano che esplori (le zone mai visitate restano al buio)
+const PPM = 6, RADAR_M = 13;
+let planCv = null, fogCv = null, visCv = null, lastFog = null;
+function radarInit() {
+  const w = Math.ceil((WB.x1 - WB.x0) * PPM), h = Math.ceil((WB.z1 - WB.z0) * PPM);
+  const mk = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; return c; };
+  planCv = mk(); fogCv = mk(); visCv = mk();
+  drawPlan(planCv.getContext('2d'), 0, 0, w, h, {});
+}
+function revealFog() {
+  const p = player.pos; if (lastFog && Math.hypot(p.x - lastFog.x, p.z - lastFog.z) < .7) return; lastFog = { x: p.x, z: p.z };
+  const fx = (p.x - WB.x0) * PPM, fz = (p.z - WB.z0) * PPM, r = 11 * PPM, f = fogCv.getContext('2d');
+  const g = f.createRadialGradient(fx, fz, r * .45, fx, fz, r); g.addColorStop(0, 'rgba(0,0,0,1)'); g.addColorStop(1, 'rgba(0,0,0,0)');
+  f.fillStyle = g; f.beginPath(); f.arc(fx, fz, r, 0, 7); f.fill();
+  const v = visCv.getContext('2d'); v.globalCompositeOperation = 'source-over'; v.clearRect(0, 0, visCv.width, visCv.height);
+  v.drawImage(planCv, 0, 0); v.globalCompositeOperation = 'destination-in'; v.drawImage(fogCv, 0, 0); v.globalCompositeOperation = 'source-over';
+}
 function drawMini() {
-  mctx.clearRect(0, 0, 460, 460); drawPlan(mctx, 16, 16, 428, 428, { current: curRoom });
-  const { X, Y } = planXf(16, 16, 428, 428); mctx.fillStyle = 'rgba(255,255,255,.4)';
-  for (const p of people) { mctx.beginPath(); mctx.arc(X(p.g.position.x), Y(p.g.position.z), 2.2, 0, 7); mctx.fill(); }
-  mctx.save(); mctx.translate(X(player.pos.x), Y(player.pos.z)); mctx.rotate(-player.yaw);
-  mctx.fillStyle = '#d8b46a'; mctx.beginPath(); mctx.moveTo(0, -11); mctx.lineTo(7, 8); mctx.lineTo(0, 4); mctx.lineTo(-7, 8); mctx.closePath(); mctx.fill(); mctx.restore();
+  if (!planCv) radarInit();
+  revealFog();
+  const S = mini.width, h = S / 2, k = h / (RADAR_M * PPM), c = mctx;
+  c.clearRect(0, 0, S, S); c.save();
+  c.beginPath(); c.arc(h, h, h - 2, 0, 7); c.clip();
+  c.fillStyle = 'rgba(14,13,11,.78)'; c.fillRect(0, 0, S, S);
+  c.translate(h, h); c.rotate(player.yaw); c.scale(k, k);
+  c.translate(-(player.pos.x - WB.x0) * PPM, -(player.pos.z - WB.z0) * PPM);
+  if (curRoom) { c.fillStyle = 'rgba(216,180,106,.16)'; c.fillRect((curRoom.x0 - WB.x0) * PPM, (curRoom.z0 - WB.z0) * PPM, (curRoom.x1 - curRoom.x0) * PPM, (curRoom.z1 - curRoom.z0) * PPM); }
+  c.drawImage(visCv, 0, 0);
+  c.fillStyle = 'rgba(255,255,255,.55)';
+  for (const p of people) { const dx = p.g.position.x - player.pos.x, dz = p.g.position.z - player.pos.z; if (dx * dx + dz * dz > RADAR_M * RADAR_M) continue; c.beginPath(); c.arc((p.g.position.x - WB.x0) * PPM, (p.g.position.z - WB.z0) * PPM, 2.4 / k, 0, 7); c.fill(); }
+  c.restore();
+  // tu: freccia fissa verso l'alto
+  c.fillStyle = '#e3c27a'; c.beginPath(); c.moveTo(h, h - S * .075); c.lineTo(h + S * .05, h + S * .055); c.lineTo(h, h + S * .025); c.lineTo(h - S * .05, h + S * .055); c.closePath(); c.fill();
+  // N che gira sul bordo
+  const na = player.yaw - Math.PI / 2, nr = h - S * .085;
+  c.font = `600 ${Math.round(S * .085)}px "IBM Plex Mono", monospace`; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillStyle = 'rgba(243,239,230,.85)';
+  c.fillText('N', h + Math.cos(na) * nr, h + Math.sin(na) * nr);
 }
 function onRoomChange(R) {
   if (audio) audio.wet.gain.value = R.giant || R.dome ? .95 : .5;

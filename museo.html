@@ -70,7 +70,7 @@
   #roomname.on{opacity:1;transform:translate(-50%,0)}
   #roomname small{display:block;font:500 10.5px var(--mono);letter-spacing:.34em;text-transform:uppercase;color:var(--gold)}
   #roomname span{font:400 46px var(--display);text-shadow:0 2px 24px rgba(0,0,0,.75)}
-  #mini{pointer-events:auto;cursor:pointer;position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:210px;height:210px;border-radius:10px;background:var(--glass);backdrop-filter:blur(8px);border:1px solid rgba(255,255,255,.08);transition:width .5s var(--ease),height .5s var(--ease)}
+    #mini{pointer-events:auto;cursor:pointer;position:absolute;right:max(16px,env(safe-area-inset-right,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));width:132px;height:132px;border-radius:50%;border:2px solid rgba(227,194,122,.75);box-shadow:0 6px 22px rgba(0,0,0,.45),inset 0 0 0 1px rgba(0,0,0,.4)}
   #sound{pointer-events:auto;cursor:pointer;font:500 12px var(--body);color:var(--ink);position:absolute;left:max(16px,env(safe-area-inset-left,0px));bottom:max(16px,env(safe-area-inset-bottom,0px));font-size:12px;color:var(--muted);background:var(--glass);backdrop-filter:blur(8px);padding:9px 13px;border-radius:999px;border:1px solid rgba(255,255,255,.08)}
   #sound:hover{background:rgba(30,28,24,.8)}
   #help{position:fixed;left:50%;bottom:max(28px,env(safe-area-inset-bottom,0px));transform:translate(-50%,20px);display:flex;gap:22px;align-items:center;padding:14px 22px;border-radius:16px;
@@ -128,7 +128,7 @@
   #focus .btns{display:flex;gap:8px;flex-wrap:wrap}
   #focus button{font:500 13px var(--body);color:var(--ink);background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.2);padding:11px 17px;border-radius:999px;cursor:pointer;transition:background .25s}
   #focus button:hover{background:rgba(255,255,255,.16)}
-  @media (max-width:700px){#mini{width:130px;height:130px}.how{display:none}#help{flex-direction:column;gap:8px}}
+  @media (max-width:700px){#mini{width:104px;height:104px}.how{display:none}#help{flex-direction:column;gap:8px}}
   @media (prefers-reduced-motion: reduce){*{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}}
 </style>
 <script type="importmap">
@@ -162,8 +162,7 @@
 <div id="hud">
   <div id="prompt">Clicca per avvicinarti all'opera</div>
   <div id="roomname"><small>Sala</small><span></span></div>
-  <canvas id="mini" width="460" height="460"></canvas>
-  <button id="sound" type="button">Suono: attivo</button>
+  <canvas id="mini" width="264" height="264" aria-label="Mappa: tocca per aprire la pianta"></canvas>
 </div>
 <div id="help">
   <div><svg class="demo" width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><circle cx="11" cy="11" r="10" fill="none" stroke="#e3c27a"/><circle cx="11" cy="11" r="4" fill="#fff"/></svg>Sinistra: trascina per camminare</div>
@@ -172,7 +171,6 @@
 </div>
 <div class="ghost l">Trascina qui<br>per camminare</div><div class="ghost r">Trascina qui<br>per guardarti intorno</div>
 <div id="lookring"></div>
-<button id="fsBtn" class="hbtn" type="button">Schermo intero</button>
 <div id="bigmap" hidden role="dialog" aria-label="Pianta del museo"><div class="bm-card"><div class="bm-head"><span>Pianta del museo</span><button id="bmClose" type="button">Chiudi</button></div><canvas id="bmCanvas"></canvas><p>Tocca una sala per andarci · la freccia dorata sei tu</p></div></div>
 <div id="fade"></div>
 <div id="joy"><span class="ch u">▲</span><span class="ch d">▲</span><span class="ch l">▲</span><span class="ch r">▲</span><div id="knob"></div></div>
@@ -233,6 +231,6 @@
   try { localStorage.removeItem('museo-run'); } catch (e) {}
 })();
 </script>
-<script type="module">if (!window.__planB) import('./main.js?v=8').catch(e => { const el = document.getElementById('err'); el.hidden = false; el.textContent = 'Il museo non si è avviato: ' + (e && e.message || e); });</script>
+<script type="module">if (!window.__planB) import('./main.js?v=9').catch(e => { const el = document.getElementById('err'); el.hidden = false; el.textContent = 'Il museo non si è avviato: ' + (e && e.message || e); });</script>
 </body>
 </html>
