@@ -209,6 +209,26 @@ footer{position:relative;z-index:1}
 @media (max-width:520px){.facts{grid-template-columns:1fr}.hero img{height:78vh}.grid{columns:2 140px}}
 @media (hover: none){.fx::before,.fx::after{opacity:1;transform:none}}
 @media (prefers-reduced-motion: reduce){*,*::before,*::after{animation:none!important;transition-duration:.01ms!important}html{scroll-behavior:auto}}
+/* ---------- pulsanti: pillole dorate con icona, lucentezza al passaggio, "affondo" al tocco ---------- */
+.btn{border-radius:999px;padding:8px 10px 8px 26px;min-height:54px;letter-spacing:.02em;box-shadow:0 10px 26px rgba(0,0,0,.28);transition:transform .4s var(--ease),box-shadow .3s,background .3s,color .3s,border-color .3s;-webkit-tap-highlight-color:transparent}
+.btn.primary{background:linear-gradient(135deg,#f8e4a8,#d9ae55 48%,#f3d993);color:#1b1407;box-shadow:0 12px 30px rgba(0,0,0,.3),inset 0 1px 0 rgba(255,255,255,.6),inset 0 -2px 0 rgba(120,80,20,.25)}
+.btn.primary:hover{box-shadow:0 16px 36px rgba(0,0,0,.34),0 0 34px rgba(242,204,124,.55),inset 0 1px 0 rgba(255,255,255,.6)}
+.btn .arr{display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#1b1407;color:#f2cc7c}
+.btn .arr svg{width:18px;height:18px}
+.btn:hover .arr{transform:translateX(3px) rotate(-8deg)}
+.btn.ghost{padding:8px 26px;border-color:rgba(255,255,255,.5);background:rgba(255,255,255,.06);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);box-shadow:none}
+.btn.ghost:hover{background:rgba(255,255,255,.16);border-color:#fff}
+.btn:active,.ib:active,.chip:active{transform:scale(.94);transition-duration:.12s}
+.visit .btn.primary{background:linear-gradient(135deg,#2a2a27,#111210);color:#f6efe0;box-shadow:0 12px 30px rgba(0,0,0,.28),inset 0 1px 0 rgba(255,255,255,.12)}
+.visit .btn.primary .arr{background:#f2cc7c;color:#1b1407}
+#lb .ib{width:50px;height:50px;padding:0;border-radius:50%;display:grid;place-items:center;color:#f3efe6;cursor:pointer;
+  background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.18),rgba(255,255,255,.03) 62%),rgba(22,20,17,.6);border:1px solid rgba(242,204,124,.5);
+  box-shadow:0 8px 24px rgba(0,0,0,.4),inset 0 1px 0 rgba(255,255,255,.16);transition:transform .35s var(--ease),border-color .3s,box-shadow .3s}
+#lb .ib svg{width:20px;height:20px;transition:transform .4s var(--ease)}
+#lb .ib:hover,#lb .ib:focus-visible{background:radial-gradient(circle at 30% 22%,rgba(255,255,255,.22),rgba(255,255,255,.05) 62%),rgba(22,20,17,.7);border-color:#f2cc7c;box-shadow:0 10px 30px rgba(0,0,0,.45),0 0 0 4px rgba(242,204,124,.15),0 0 26px rgba(242,204,124,.35);outline:none}
+#lb .ib.prev:hover svg{transform:translateX(-3px)} #lb .ib.next:hover svg{transform:translateX(3px)} #lb .ib.x:hover svg{transform:rotate(90deg)}
+.chip{transition:background .3s var(--ease),color .3s,border-color .3s,transform .3s var(--ease),box-shadow .3s}
+.chip[aria-pressed="true"]{box-shadow:0 6px 16px rgba(0,0,0,.2)}
 </style>
 
 
@@ -220,7 +240,7 @@ footer{position:relative;z-index:1}
     <h1><span class="w"><span>Colore,</span></span> <span class="w"><span>Materia,</span></span> <span class="w"><span>Ritmo</span></span></h1>
     <p class="fade">Centotredici quadri, otto sale e un museo da attraversare a piedi, come se ci foste dentro.</p>
     <div class="cta fade">
-      <a class="btn primary go-museo" href="museo.html">Entra nel museo 3D <span class="arr">→</span></a>
+      <a class="btn primary go-museo" href="museo.html">Entra nel museo 3D <span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       <a class="btn ghost" href="#catalogo">Sfoglia il catalogo</a>
     </div>
   </div>
@@ -269,7 +289,7 @@ footer{position:relative;z-index:1}
         <li><svg viewBox="0 0 44 44" aria-hidden="true"><rect x="8" y="7" width="26" height="20" fill="none" stroke="var(--gold)" stroke-width="1.5"/><path d="M24 22l7 15 3-6 6-3z" fill="var(--ink)"/></svg><span><b>Clicca un quadro</b> per avvicinarti; le frecce sfogliano la sala.</span></li>
         <li><svg viewBox="0 0 44 44" aria-hidden="true"><ellipse cx="22" cy="31" rx="16" ry="6" fill="none" stroke="var(--gold)" stroke-width="1.5"/><circle cx="22" cy="31" r="3" fill="var(--ink)"/><path d="M22 8v16" stroke="var(--ink)" stroke-width="1.5"/></svg><span><b>Clicca il pavimento</b> e ci arrivi da solo. Da tastiera: W A S D, Shift per correre, Spazio per saltare.</span></li>
       </ol>
-      <a class="btn primary go-museo" href="museo.html">Entra nel museo 3D <span class="arr">→</span></a>
+      <a class="btn primary go-museo" href="museo.html">Entra nel museo 3D <span class="arr"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></span></a>
       <p class="note">Funziona da computer e da iPad. Il primo ingresso scarica circa 110 MB.</p>
     </div>
   </section>
@@ -287,7 +307,7 @@ footer{position:relative;z-index:1}
   <div class="stagebox"><div id="lbf" class="fx"><img id="lbImg" alt=""></div></div>
   <div class="bar">
     <div><b id="lbTitle">Senza titolo</b><span id="lbMeta"></span></div>
-    <div style="display:flex;gap:8px;flex-wrap:wrap"><button id="lbPrev">← Precedente</button><button id="lbNext">Successiva →</button><button id="lbClose">Chiudi</button></div>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center"><button id="lbPrev" class="ib prev" aria-label="Opera precedente"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 5l-7 7 7 7"/></svg></button><button id="lbNext" class="ib next" aria-label="Opera successiva"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 5l7 7-7 7"/></svg></button><button id="lbClose" class="ib x" aria-label="Chiudi"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div>
   </div>
 </div>
 <div id="veil" aria-hidden="true"><span>Si aprono le porte…</span></div>

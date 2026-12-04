@@ -24,12 +24,13 @@ let loadTotal = 0, loadDone = 0;
 const startEl = document.getElementById('start'), enterBtn = document.getElementById('enter');
 let started = false;
 let peopleReady = false;
+let autoEnterT = 0; // appena e' tutto pronto si entra da soli, con la transizione
 function updateLoad() {
   const pct = loadTotal ? Math.round(loadDone / loadTotal * 100) : 0;
   document.getElementById('load').textContent = loadDone < loadTotal ? `caricamento ${pct}%` : 'pronto';
   const ready = loadDone >= loadTotal && peopleReady;
   dispatchEvent(new CustomEvent('museoload', { detail: { pct, ready } }));
-  if (ready) { enterBtn.disabled = false; enterBtn.textContent = started ? 'Riprendi la visita' : 'Entra nel museo'; }
+  if (ready) { enterBtn.disabled = false; if (!started && !autoEnterT && !/[?&]resta/.test(location.search)) autoEnterT = setTimeout(() => doEnter(), Math.max(1100, 4200 - performance.now())); }
 }
 // errori: messaggio completo (file, riga, fase) visibile anche durante la visita, per capire cosa succede su iPad
 let errBox = null, errCount = 0;
@@ -1052,7 +1053,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Escape' && mapOpen) { closeMap(); return; }
   if (focus && e.code === 'ArrowRight') stepFocus(1);
   if (focus && e.code === 'ArrowLeft') stepFocus(-1);
-  if (e.code === 'Escape') { if (focus) exitFocus(); else { startEl.classList.remove('hide'); enterBtn.textContent = 'Riprendi la visita'; } }
+  if (e.code === 'Escape') { if (focus) exitFocus(); else { startEl.classList.add('resume'); startEl.classList.remove('hide'); } }
 });
 addEventListener('keyup', e => keys[e.code] = false);
 // ---------- comandi: cerchio-joystick dove clicchi, clic per andare ----------
@@ -1132,12 +1133,13 @@ function clickAt(x, y) {
   if (p.floor && roomAt(p.floor.x, p.floor.z)) { autoWalk = { t: p.floor.setY(0), stuck: 0, last: player.pos.clone() }; walkMark.position.set(p.floor.x, .02, p.floor.z); walkMark.visible = true; helpEl.classList.remove('on'); }
 }
 function doEnter() {
-  startEl.classList.add('hide');
+  if (startEl.classList.contains('hide')) return;
+  startEl.classList.add('hide'); dispatchEvent(new Event('museoenter'));
   try {
   if (!started) {
     started = true; stage('visita'); setTimeout(() => store.set('museo-crash', null), 20000); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
     // volo morbido dalla vista d'ingresso all'altezza degli occhi
-    focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.2 };
+    focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.8 };
     setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
   }
   } catch (e) { showError(errText(e, 'entrata')); }

@@ -77,8 +77,8 @@ document.getElementById("go").onclick = async function () {
     const er = [d.getElementById('err') && !d.getElementById('err').hidden ? d.getElementById('err').textContent : '', ...boxes].filter(Boolean).join(' | ');
     if (er && er !== lastErr) { lastErr = er; log('MESSAGGIO DEL MUSEO: ' + er, 'ko'); }
     const btn = d.getElementById('enter');
-    if (!entered && btn && btn.classList.contains('ready')) {
-      entered = true; log('✔ museo caricato in ' + Math.round((Date.now() - started) / 1000) + ' s, entro…', 'ok');
+    if (!entered && d.getElementById('start') && d.getElementById('start').classList.contains('hide')) {
+      entered = true; log('✔ museo caricato ed entrato da solo in ' + Math.round((Date.now() - started) / 1000) + ' s', 'ok');
       btn.click();
       const w = fr.contentWindow; const f0 = w.DBG ? w.DBG.frames : 0;
       setTimeout(() => { const ww = fr.contentWindow; log(ww.DBG ? `✔ dopo 8 s: ${ww.DBG.frames - f0} fotogrammi disegnati, ${ww.DBG.people.length} persone` : '✘ museo non avviato', ww.DBG ? 'ok' : 'ko'); }, 8000);
