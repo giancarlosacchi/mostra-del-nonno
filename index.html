@@ -122,11 +122,11 @@ section{padding-block:clamp(64px,10vw,120px)}
 .fx::after{content:"";position:absolute;z-index:1;inset:0;box-shadow:inset 3px 4px 7px rgba(0,0,0,.38),inset -1px -1px 2px rgba(0,0,0,.18);pointer-events:none;opacity:0;transition:opacity .5s var(--ease)}
 .room:hover .fx::before,.room:hover .fx::after,.room:focus-visible .fx::before,.room:focus-visible .fx::after,
 .work:hover .fx::before,.work:hover .fx::after,.work:focus-visible .fx::before,.work:focus-visible .fx::after{opacity:1;transform:none}
-.room .frame{position:relative;aspect-ratio:4/3;background:var(--chip);display:grid;place-items:center;padding:30px;max-width:100%;container-type:size;transition:background .5s var(--ease)}
+.room .frame{position:relative;aspect-ratio:4/3;background:none;display:grid;place-items:center;padding:14px;max-width:100%;container-type:size;transition:background .5s var(--ease)}
 .room .frame .fx{width:fit-content;transition:transform .7s var(--ease)}
 .room .frame img{display:block;max-width:100cqw;max-height:100cqh;width:auto;height:auto;box-shadow:0 2px 0 rgba(0,0,0,.06),0 10px 24px rgba(0,0,0,.2)}
 .room:hover .frame .fx{transform:translateY(-5px)}
-.room:hover .frame{background:color-mix(in oklab,var(--chip),var(--gold) 14%)}
+
 .room h3{font-size:27px;transition:color .4s}
 .room:hover h3{color:var(--vermilion)}
 .room p{margin:0;font-size:15px;color:var(--muted)}
@@ -143,7 +143,7 @@ section{padding-block:clamp(64px,10vw,120px)}
 @keyframes tileIn{from{opacity:0;transform:translateY(18px) scale(.97)}to{opacity:1;transform:none}}
 .work .im{display:block;width:100%;transition:transform .5s var(--ease)}
 .work .clip{display:block;overflow:hidden;box-shadow:0 6px 18px rgba(0,0,0,.14);transition:box-shadow .5s var(--ease)}
-.work img{display:block;width:100%;height:auto;background:var(--chip);transition:transform .9s var(--ease)}
+.work img{display:block;width:100%;height:auto;background:none;transition:transform .9s var(--ease)}
 .work:hover .im{transform:translateY(-4px)}
 .work:hover .clip{box-shadow:none}
 .work:hover img{transform:scale(1.05)}
@@ -199,7 +199,10 @@ body::before{opacity:var(--blot);background:url("data:image/svg+xml;utf8,<svg xm
 body::after{opacity:var(--grain-op);mix-blend-mode:multiply;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .24  0 0 0 0 .18  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='700' height='700'><filter id='p' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='6' seed='9' stitchTiles='stitch'/><feDiffuseLighting lighting-color='%23fff' surfaceScale='5'><feDistantLight azimuth='235' elevation='38'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");background-size:220px 220px, 700px 700px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body::after{mix-blend-mode:overlay}}
 :root[data-theme="dark"] body::after{mix-blend-mode:overlay}
-.facts div{background:color-mix(in srgb, var(--wall) 72%, transparent);backdrop-filter:blur(2px)}
+.facts{background:none;gap:0}
+.facts div{background:none;padding-inline:4px}
+.facts div+div{border-left:1px solid color-mix(in srgb, var(--ink) 18%, transparent);padding-left:22px}
+@media (max-width:520px){.facts div+div{border-left:0;border-top:1px solid color-mix(in srgb, var(--ink) 18%, transparent);padding-left:4px}}
 footer{position:relative;z-index:1}
 
 @media (max-width:900px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}.intro,.visit{grid-template-columns:1fr}}
@@ -301,7 +304,7 @@ const ROOMS = {
   giant3:  { name:'Onda', cover:'153', text:'Un ritmo rosso e bianco che corre da un capo all’altro della tela.' },
 };
 let works = [], shown = [], cur = 0;
-const FRAMES = ['oro barocco', 'oro antico', 'argento', 'ebano e oro', 'noce', 'rovere', 'bianco da galleria', 'nero sottile', 'passe-partout'];
+const FRAMES = ['oro barocco', 'oro antico', 'argento', 'ebano e oro', 'noce', 'rovere', 'bianco da galleria', 'nero sottile'];
 const frameOf = id => { let x = 7; for (const ch of id) x = (x * 31 + ch.charCodeAt(0) * 17) % 9973; return x % FRAMES.length; };
 fetch('art.json').then(r => r.json()).then(d => {
   for (const [k, r] of Object.entries(d.rooms)) for (const id of r.ids) works.push({ id, room:k, w:d.meta[id][0], h:d.meta[id][1], t:(d.titles||{})[id]||'Senza titolo' });
