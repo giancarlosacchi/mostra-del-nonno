@@ -15,7 +15,7 @@ import { ShaderPass } from 'three/addons/postprocessing/ShaderPass.js';
    LA MOSTRA DEL NONNO — versione 2 (realistica)
    ========================================================================= */
 
-const DATA = await (await fetch('art.json?v=5')).json();
+const DATA = await (await fetch('art.json?v=6')).json();
 try { await Promise.race([Promise.all([document.fonts.load('italic 40px "Instrument Serif"'), document.fonts.load('500 20px "IBM Plex Mono"')]), new Promise(r => setTimeout(r, 2500))]); } catch (e) {}
 await Promise.race([Promise.all(['500 64px "Cormorant Garamond"', 'italic 30px "Cormorant Garamond"', '600 30px "Cormorant Garamond"', '600 30px Inter', '400 25px Inter'].map(f => document.fonts.load(f))), new Promise(r => setTimeout(r, 2500))]);
 
@@ -59,7 +59,7 @@ const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPo
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
 const prevRun = store.get('museo-run');
 if (IS_TOUCH && prevRun) store.set('museo-lite', '1');
-if (/[?&]completo/.test(location.search)) store.set('museo-lite', null);
+if (/[?&]completo/.test(location.search)) { store.set('museo-lite', null); store.set('museo-crash', null); }
 const LITE = IS_TOUCH && (store.get('museo-lite') === '1' || /[?&]leggero/.test(location.search));
 const stage = s => store.set('museo-run', s);
 addEventListener('pagehide', () => store.set('museo-run', null));
@@ -77,7 +77,8 @@ if (IS_TOUCH) {
   const shrink = (t, cap) => {
     const im = t.image; if (!im || !im.width) return; const mx = Math.max(im.width, im.height); if (mx <= cap) return;
     const k = cap / mx, c = document.createElement('canvas'); c.width = Math.max(1, Math.round(im.width * k)); c.height = Math.max(1, Math.round(im.height * k));
-    c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true;
+    const g = c.getContext('2d'); if (!g) return; // limite canvas raggiunto: si usa l'immagine originale
+    g.drawImage(im, 0, 0, c.width, c.height); t.image = c; t.needsUpdate = true; try { renderer.initTexture(t); } catch (e) {}
   };
   const capFor = url => /(_nor|_rough|_n)\.jpg/.test(url) ? (LITE ? 256 : 512) : /(^|\/)art\//.test(url) ? (LITE ? 1024 : 1400) : (LITE ? 512 : 1024);
   const origLoad = THREE.TextureLoader.prototype.load;
@@ -98,6 +99,31 @@ scene.background = new THREE.Color(0x1a1612);
 const pmrem = new THREE.PMREMGenerator(renderer);
 track(new RGBELoader().loadAsync('tex/museum_1k.hdr').then(hdr => { scene.environment = pmrem.fromEquirectangular(hdr).texture; hdr.dispose(); }).catch(() => { scene.environment = pmrem.fromScene(new RoomEnvironment(), .04).texture; }));
 scene.environmentIntensity = 0.8;
+// iPhone/iPad: Safari ha un tetto fisso per la memoria dei <canvas> (~224-384 MB). Etichette, tessuti e immagini
+// rimpicciolite sono canvas: appena la scheda grafica ne ha una copia, il canvas viene svuotato (1x1).
+const canvasStats = { freed: 0, freedMB: 0 };
+function freeUploadedCanvases() {
+  const seen = new Set();
+  const check = t => {
+    if (!t || !t.isTexture || seen.has(t)) return; seen.add(t);
+    const im = t.image;
+    if (!(im instanceof HTMLCanvasElement) || im.width <= 1) return;
+    const p = renderer.properties.get(t);
+    if (!p.__webglTexture || p.__version !== t.version) { if (t.version > 0) try { renderer.initTexture(t); } catch (e) {} return; }
+    { canvasStats.freed++; canvasStats.freedMB += im.width * im.height * 4 / 1e6; im.width = 1; im.height = 1; }
+  };
+  scene.traverse(o => { const ms = o.material ? (Array.isArray(o.material) ? o.material : [o.material]) : []; for (const m of ms) for (const k in m) check(m[k]); });
+}
+if (IS_TOUCH) {
+  // subito dopo il caricamento sulla scheda grafica (three chiama texture.onUpdate), cosi' il picco resta basso
+  const freeNow = t => { const im = t.image; if (im instanceof HTMLCanvasElement && im.width > 1) { canvasStats.freed++; canvasStats.freedMB += im.width * im.height * 4 / 1e6; im.width = 1; im.height = 1; } };
+  Object.defineProperty(THREE.Texture.prototype, 'onUpdate', {
+    configurable: true,
+    get() { const own = this._onUpd; return own ? (t => { own(t); freeNow(t); }) : freeNow; },
+    set(v) { this._onUpd = v; },
+  });
+  setInterval(() => { try { freeUploadedCanvases(); } catch (e) {} }, 300);
+}
 
 const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.05, 400);
 camera.rotation.order = 'YXZ';
@@ -176,8 +202,10 @@ function recolor(url, hex) {
   const tex = new THREE.Texture(); tex.wrapS = tex.wrapT = THREE.RepeatWrapping; tex.colorSpace = THREE.SRGBColorSpace; tex.anisotropy = MAXANISO;
   loadTotal++;
   const im = new Image(); im.onload = () => {
-    const [c, g] = mkCanvas(im.width, im.height); g.drawImage(im, 0, 0);
-    const d = g.getImageData(0, 0, im.width, im.height), a = d.data; let mean = 0;
+    const k = IS_TOUCH ? Math.min(1, (LITE ? 512 : 1024) / Math.max(im.width, im.height)) : 1;
+    const W = Math.max(1, Math.round(im.width * k)), H = Math.max(1, Math.round(im.height * k));
+    const [c, g] = mkCanvas(W, H); g.drawImage(im, 0, 0, W, H);
+    const d = g.getImageData(0, 0, W, H), a = d.data; let mean = 0;
     for (let i = 0; i < a.length; i += 4) mean += a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11; mean /= a.length / 4;
     const tc = new THREE.Color(hex); const tr = tc.r * 255, tg = tc.g * 255, tb = tc.b * 255;
     for (let i = 0; i < a.length; i += 4) { const l = (a[i] * .3 + a[i + 1] * .59 + a[i + 2] * .11) / mean; a[i] = tr * l; a[i + 1] = tg * l; a[i + 2] = tb * l; }
@@ -268,13 +296,13 @@ const ROOMS = [
   { key: 'nube', name: 'La Nube', x0: -14, z0: -74, x1: 14, z1: -44, h: 14, wall: [1.1, 1.07, 1.0], style: 'plaster', floor: 'stone', frame: 'none',
     doors: [{ s: 'S', c: 0, w: 5, h: 5.6 }], art: 'giant1', giant: { side: 'N', w: 11 },
     text: 'Una sola opera, una sala intera. Luce e ombra si sciolgono in una nebbia di materia: avvicinati, poi allontanati.' },
-  { key: 'blu', name: 'Bestiario Blu', x0: 8, z0: -6, x1: 44, z1: 6, h: 7.5, fabric: null, style: 'damask', floor: 'parquet', frame: 'goldDark',
+  { key: 'blu', name: 'Il Serraglio', x0: 8, z0: -6, x1: 44, z1: 6, h: 7.5, fabric: null, style: 'damask', floor: 'parquet', frame: 'goldDark',
     doors: [{ s: 'W', c: 0, w: 4, h: 5.2 }, { s: 'E', c: 0, w: 4, h: 5.2 }], art: 'blu', artH: 1.15,
-    text: 'Un bestiario immaginario dominato dal blu: cani, gatti, uccelli e creature ibride che abitano una giungla di segni.' },
-  { key: 'rossa', name: 'Sala Rossa', x0: 44, z0: -8, x1: 60, z1: 8, h: 7.5, fabric: '#4a8a8c', style: 'damask', floor: 'parquet', frame: 'ebony',
+    text: 'Un serraglio immaginario dominato dal blu: cani, gatti, uccelli e creature ibride che abitano una giungla di segni.' },
+  { key: 'rossa', name: 'Figure di Luce', x0: 44, z0: -8, x1: 60, z1: 8, h: 7.5, fabric: '#4a8a8c', style: 'damask', floor: 'parquet', frame: 'ebony',
     doors: [{ s: 'W', c: 0, w: 4, h: 5.2 }, { s: 'N', c: 52, w: 4, h: 5.2 }], art: 'rosso', artH: 1.3,
     text: 'Fondi rossi e figure di luce: biciclette, animali, segni che sembrano incisi nel colore.' },
-  { key: 'granderosso', name: 'Il Grande Rosso', x0: 38, z0: -36, x1: 66, z1: -8, h: 12, wall: [1.1, 1.07, 1.0], style: 'plaster', floor: 'stone', frame: 'none',
+  { key: 'granderosso', name: 'Le Mani e il Fiore', x0: 38, z0: -36, x1: 66, z1: -8, h: 12, wall: [1.1, 1.07, 1.0], style: 'plaster', floor: 'stone', frame: 'none',
     doors: [{ s: 'S', c: 52, w: 4, h: 5.2 }], art: 'giant2', giant: { side: 'N', w: 10 },
     text: 'Uccelli, fiori e mani su un rosso pieno. Il formato più grande della collezione.' },
   { key: 'ritmi', name: 'Ritmi', x0: -34, z0: -6, x1: -8, z1: 6, h: 7, wall: [1.2, 1.18, 1.12], style: 'plaster', floor: 'oak', frame: 'oak',
@@ -716,7 +744,7 @@ function atrioDecor() {
     c.fillStyle = '#1c1a17'; c.font = '500 104px "Cormorant Garamond", serif'; c.fillText('Le opere', 80, 270); c.fillText('del Nonno', 80, 380);
     c.fillStyle = '#b08a3e'; c.fillRect(80, 430, 90, 4);
     c.fillStyle = '#3a352f'; c.font = '34px Inter';
-    wrapText(c, 'Una vita passata tra pennelli, colori e materiali di recupero. Questa mostra raccoglie i suoi quadri, divisi per affinità: le figure fiorite, il bestiario blu, i ritmi ottici, la materia, i grandi formati.', 80, 520, 840, 54);
+    wrapText(c, 'Una vita passata tra pennelli, colori e materiali di recupero. Questa mostra raccoglie i suoi quadri, divisi per affinità: le figure fiorite, il serraglio di animali blu, i ritmi ottici, la materia, i grandi formati.', 80, 520, 840, 54);
     c.fillStyle = '#8d857a'; c.font = '28px Inter'; c.fillText('Prendetevi il tempo che serve.', 80, h - 110);
   });
   const panel = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.86, .04), [M.white, M.white, M.white, M.white, M.white, new THREE.MeshStandardMaterial({ map: wel, roughness: .7 })]); panel.position.set(-4.4, 2.2, R.z1 - WT - .03); scene.add(panel);
@@ -1094,7 +1122,7 @@ function clickAt(x, y) {
 }
 enterBtn.addEventListener('click', () => {
   if (!started) {
-    started = true; stage('visita'); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
+    started = true; stage('visita'); setTimeout(() => store.set('museo-crash', null), 20000); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
     // volo morbido dalla vista d'ingresso all'altezza degli occhi
     focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.2 };
     setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
@@ -1354,6 +1382,6 @@ function playerCamTarget() {
   { const k = Math.min(1, player.speed / 1.6), bob = Math.abs(Math.sin(player.phase)) * .028 * k, sway = Math.sin(player.phase) * .012 * k; camTmp.pos.set(player.pos.x + Math.cos(player.yaw) * sway, 1.64 + bob + jumpY, player.pos.z - Math.sin(player.yaw) * sway); }
   return camTmp;
 }
-window.DBG = { renderer, scene, camera, composer, gtao, get frames() { return frames; }, get ft() { return focusTransition; }, player, paintings, ROOMS, people, start() { started = true; startEl.classList.add('hide'); }, focus: P => enterFocus(P), exit: () => exitFocus() };
+window.DBG = { canvasStats, renderer, scene, camera, composer, gtao, get frames() { return frames; }, get ft() { return focusTransition; }, player, paintings, ROOMS, people, start() { started = true; startEl.classList.add('hide'); }, focus: P => enterFocus(P), exit: () => exitFocus() };
 addEventListener('resize', () => { camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); renderer.setSize(innerWidth, innerHeight); composer.setSize(innerWidth, innerHeight); });
 tick();

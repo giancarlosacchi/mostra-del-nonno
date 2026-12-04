@@ -200,6 +200,25 @@
   });
 })();
 </script>
-<script type="module" src="main.js?v=5"></script>
+<script>
+// Piano B: se il dispositivo non puo' mostrare il museo 3D, invece di una pagina rotta si offre la mostra sfogliabile
+(function () {
+  var why = '';
+  try { if (!(HTMLScriptElement.supports && HTMLScriptElement.supports('importmap'))) why = 'Questo Safari è troppo vecchio per il museo 3D (serve iOS 16.4 o più recente).'; } catch (e) { why = 'Browser non compatibile.'; }
+  if (!why) { try { var c = document.createElement('canvas'); if (!c.getContext('webgl2')) why = 'Questo dispositivo non supporta la grafica 3D (WebGL 2).'; } catch (e) { why = 'Grafica 3D non disponibile.'; } }
+  var crashes = 0; try { crashes = +(localStorage.getItem('museo-crash') || 0); if (localStorage.getItem('museo-run')) localStorage.setItem('museo-crash', ++crashes); } catch (e) {}
+  if (!why && crashes >= 2 && !/[?&](completo|leggero)/.test(location.search)) why = 'Il museo 3D si è chiuso più volte su questo dispositivo.';
+  window.__planB = why;
+  if (!why) return;
+  var b = document.createElement('div');
+  b.style.cssText = 'position:fixed;inset:0;z-index:10000;display:grid;place-items:center;padding:24px;background:#14110e;color:#f3ede2;text-align:center;font:16px/1.5 system-ui,-apple-system,sans-serif';
+  b.innerHTML = '<div style="max-width:420px"><p style="font:italic 30px/1.2 Georgia,serif;margin:0 0 12px">La mostra ti aspetta</p><p style="color:#b9b0a2;margin:0 0 22px">' + why + ' Puoi comunque vedere tutti i quadri, sala per sala.</p>' +
+    '<a href="index.html#sale" style="display:inline-block;padding:14px 22px;border-radius:999px;background:#d8b46a;color:#1a140c;font-weight:600;text-decoration:none">Guarda la mostra</a>' +
+    '<p style="margin:18px 0 0"><a href="museo.html?leggero" style="color:#d8b46a">Riprova il museo 3D</a></p></div>';
+  document.addEventListener('DOMContentLoaded', function () { document.body.appendChild(b); });
+  try { localStorage.removeItem('museo-run'); } catch (e) {}
+})();
+</script>
+<script type="module">if (!window.__planB) import('./main.js?v=6').catch(e => { const el = document.getElementById('err'); el.hidden = false; el.textContent = 'Il museo non si è avviato: ' + (e && e.message || e); });</script>
 </body>
 </html>

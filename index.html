@@ -186,6 +186,22 @@ footer p{margin:.3em 0;max-width:80ch}
 #veil span{position:absolute;inset:0;display:grid;place-items:center;font:400 clamp(30px,5vw,54px) var(--display);color:#f2cc7c;opacity:0;transition:opacity .5s .5s}
 #veil.go span{opacity:1}
 
+/* ---------- sfondo materico: intonaco grezzo con macchie di colore dalla tavolozza del nonno ---------- */
+:root{--wall:#f3ebdc; --blot:.4; --grain-op:.6}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--wall:#191613; --blot:.45; --grain-op:.5}}
+:root[data-theme="dark"]{--wall:#191613; --blot:.45; --grain-op:.5}
+body{background:var(--wall)}
+body::before,body::after{content:"";position:fixed;inset:0;pointer-events:none;z-index:0}
+/* macchie di colore a bordi sfrangiati, come colpi di pennello diluiti sull'intonaco */
+body::before{opacity:var(--blot);background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1600 1000' preserveAspectRatio='xMidYMid slice'><filter id='b' x='-30%' y='-30%' width='160%' height='160%'><feTurbulence type='fractalNoise' baseFrequency='.009 .02' numOctaves='5' seed='4' result='t'/><feDisplacementMap in='SourceGraphic' in2='t' scale='190' xChannelSelector='R' yChannelSelector='G'/><feGaussianBlur stdDeviation='3'/></filter><g filter='url(%23b)'><ellipse cx='170' cy='150' rx='380' ry='210' fill='%232f56c9'/><ellipse cx='1430' cy='110' rx='330' ry='190' fill='%23e2553f'/><ellipse cx='1310' cy='640' rx='290' ry='300' fill='%23e7b23a'/><ellipse cx='250' cy='800' rx='380' ry='230' fill='%233f9a5b'/><ellipse cx='820' cy='430' rx='230' ry='150' fill='%23d9578f'/><ellipse cx='1560' cy='970' rx='260' ry='170' fill='%232f56c9'/><ellipse cx='700' cy='990' rx='260' ry='120' fill='%23e2553f'/><ellipse cx='620' cy='60' rx='200' ry='90' fill='%23e7b23a'/></g></svg>") center/cover no-repeat;animation:drift 70s ease-in-out infinite alternate}
+@keyframes drift{from{transform:scale(1.15)}to{transform:translate3d(2.5vmax,-1.5vmax,0) rotate(2deg) scale(1.22)}}
+/* materia: intonaco in rilievo (luce radente) + grana della tela */
+body::after{opacity:var(--grain-op);mix-blend-mode:multiply;background:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='g'><feTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .3  0 0 0 0 .24  0 0 0 0 .18  0 0 0 .7 0'/></filter><rect width='100%' height='100%' filter='url(%23g)'/></svg>"), url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='700' height='700'><filter id='p' x='0' y='0' width='100%' height='100%'><feTurbulence type='fractalNoise' baseFrequency='.012 .02' numOctaves='6' seed='9' stitchTiles='stitch'/><feDiffuseLighting lighting-color='%23fff' surfaceScale='5'><feDistantLight azimuth='235' elevation='38'/></feDiffuseLighting></filter><rect width='100%' height='100%' filter='url(%23p)'/></svg>");background-size:220px 220px, 700px 700px}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]) body::after{mix-blend-mode:overlay}}
+:root[data-theme="dark"] body::after{mix-blend-mode:overlay}
+.facts div{background:color-mix(in srgb, var(--wall) 72%, transparent);backdrop-filter:blur(2px)}
+footer{position:relative;z-index:1}
+
 @media (max-width:900px){.rooms{grid-template-columns:repeat(2,minmax(0,1fr))}.intro,.visit{grid-template-columns:1fr}}
 @media (max-width:520px){.facts{grid-template-columns:1fr}.hero img{height:78vh}.grid{columns:2 140px}}
 @media (hover: none){.fx::before,.fx::after{opacity:1;transform:none}}
@@ -223,7 +239,7 @@ footer p{margin:.3em 0;max-width:80ch}
     </div>
     <div class="rise">
       <p class="lede">Le fotografie dei quadri, scattate nello studio sul cavalletto, sono state raddrizzate e ritagliate una per una e poi appese in un museo immaginario, costruito come le grandi gallerie dell'Ottocento: pareti di tessuto, lucernari, parquet a spina di pesce, cornici dorate.</p>
-      <p>Le opere sono raggruppate per affinità: le figure fiorite, il bestiario blu, i ritmi ottici, le superfici materiche, i fondi rossi. Tre tele di grande formato hanno ciascuna una sala tutta per sé.</p>
+      <p>Le opere sono raggruppate per affinità: le figure fiorite, il serraglio di animali blu, i ritmi ottici, le superfici materiche, i fondi rossi. Tre tele di grande formato hanno ciascuna una sala tutta per sé.</p>
     </div>
   </section>
 
@@ -241,7 +257,7 @@ footer p{margin:.3em 0;max-width:80ch}
   </section>
 
   <section id="visita" class="visit">
-    <figure class="rise"><img src="img/blu.jpg" alt="La sala Bestiario Blu con le pareti di tessuto rosso" loading="lazy"></figure>
+    <figure class="rise"><img src="img/blu.jpg" alt="La sala del Serraglio con le pareti di tessuto rosso" loading="lazy"></figure>
     <div class="rise">
       <div class="eyebrow">Come si visita</div>
       <h2 style="font-size:clamp(36px,4.6vw,56px)">Il museo in 3D</h2>
@@ -276,12 +292,12 @@ footer p{margin:.3em 0;max-width:80ch}
 <script>
 const ROOMS = {
   figure:  { name:'Figure e Fiori', cover:'082', text:'Volti come giardini: teste fiorite, mani aperte, corpi che diventano vegetazione.' },
-  blu:     { name:'Bestiario Blu', cover:'136', text:'Cani, gatti, uccelli e creature ibride in una giungla di segni blu.' },
+  blu:     { name:'Il Serraglio', cover:'136', text:'Cani, gatti, uccelli e creature ibride in una giungla di segni blu.' },
   ritmi:   { name:'Ritmi', cover:'037', text:'Strisce, onde, zig-zag: la pittura come vibrazione ottica.' },
   materia: { name:'Materia e Silenzio', cover:'054', text:'Superfici grattate, sabbie, argenti e ombre.' },
-  rosso:   { name:'Sala Rossa', cover:'121', text:'Fondi rossi e figure di luce, come incise nel colore.' },
+  rosso:   { name:'Figure di Luce', cover:'121', text:'Fondi rossi e figure di luce, come incise nel colore.' },
   giant1:  { name:'La Nube', cover:'184', text:'Un’unica tela di grande formato: luce e ombra in una nebbia di materia.' },
-  giant2:  { name:'Il Grande Rosso', cover:'073', text:'Uccelli, fiori e mani su un rosso pieno.' },
+  giant2:  { name:'Le Mani e il Fiore', cover:'073', text:'Uccelli, fiori e mani su un rosso pieno.' },
   giant3:  { name:'Onda', cover:'153', text:'Un ritmo rosso e bianco che corre da un capo all’altro della tela.' },
 };
 let works = [], shown = [], cur = 0;
