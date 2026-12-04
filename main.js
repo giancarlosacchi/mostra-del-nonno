@@ -835,8 +835,23 @@ function dressModel(n, scene) {
 const loadErrors = [];
 const peoplePromise = LITE ? Promise.resolve([]) : Promise.allSettled([
   ...[...AV_F, ...AV_M, ...AV_K, 'Security_Male_01'].map(n => track(loadModel('people2/' + n + '.json').then(g => { dressModel(n, g.scene); AV[n] = g.scene; }).catch(e => { loadErrors.push(n + ': ' + e.message); throw e; }), n)),
-  track(loadModel('people2/anims.json').then(g => { for (const c of g.animations) CLIPS[c.name] = c; }).catch(e => { loadErrors.push('animazioni: ' + e.message); throw e; })),
+  track(loadModel('people2/anims.json').then(g => { for (const c of g.animations) CLIPS[c.name] = inPlace(c); }).catch(e => { loadErrors.push('animazioni: ' + e.message); throw e; })),
 ]);
+// le animazioni hanno lo spostamento "root motion" del bacino (fino a 1,3 m per ciclo):
+// lo togliamo, altrimenti a ogni ripetizione il personaggio scatta indietro.
+// Resta solo l'oscillazione naturale; la velocità del passo serve per sincronizzare i piedi.
+function inPlace(c) {
+  const t = c.tracks.find(t => /^Bip0\d\.position$/.test(t.name)); if (!t) return c;
+  const v = t.values, n = v.length / 3; if (n < 2) return c;
+  const dx = v[v.length - 3] - v[0], dz = v[v.length - 1] - v[2];
+  const drift = Math.hypot(dx, dz);
+  if (drift > 15) { // centimetri: c'è avanzamento vero
+    const times = t.times, T = times[times.length - 1] - times[0] || 1;
+    for (let i = 0; i < n; i++) { const f = (times[i] - times[0]) / T; v[i * 3] -= dx * f; v[i * 3 + 2] -= dz * f; }
+    c.userData = { speed: drift / 100 / c.duration };
+  }
+  return c;
+}
 const isKid = n => /Child/.test(n), isFemale = n => /Female/.test(n);
 const kidClipCache = {};
 function clipFor(av, name) {
@@ -1017,10 +1032,11 @@ function updatePeople(dt, camPos) {
       p.idleT -= dt; if (p.idleT < 0) { p.idleT = rnd(10, 22); p.play(pick(IDLES), .8); }
     } else if (p.kind === 'walker') {
       if (p.wait > 0) {
-        p.wait -= dt; if (p.wait <= 0) planWalker(p);
+        p.wait -= dt; if (p.wait <= 0) { p.faceTo = null; planWalker(p); }
+        else if (p.faceTo != null) { let dy = p.faceTo - p.g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); p.g.rotation.y += dy * Math.min(1, dt * 2.5); }
       } else {
         const tgt = p.wps[0];
-        if (!tgt) { p.wait = rnd(6, 15); if (p.look) p.g.rotation.y = faceYaw(p.g.position.x, p.g.position.z, p.look.center.x, p.look.center.z); p.play(pick(IDLES), .6); }
+        if (!tgt) { p.wait = rnd(6, 15); p.faceTo = p.look ? faceYaw(p.g.position.x, p.g.position.z, p.look.center.x, p.look.center.z) : null; p.play(pick(IDLES), .6); }
         else {
           const v = new THREE.Vector3(tgt.x - p.g.position.x, 0, tgt.z - p.g.position.z); const dd = v.length();
           if (dd < .3) p.wps.shift();
@@ -1033,7 +1049,7 @@ function updatePeople(dt, camPos) {
             p.g.rotation.y += dy * Math.min(1, dt * 4);
             const sp = p.speed * (Math.abs(dy) > 1 ? .5 : 1);
             p.g.position.x += Math.sin(p.g.rotation.y) * sp * dt; p.g.position.z += Math.cos(p.g.rotation.y) * sp * dt;
-            const a = p.play('walk_stroll_01', .45); a.timeScale = sp / .9;
+            const a = p.play('walk_stroll_01', .45); a.timeScale = sp / (a.getClip().userData?.speed || .9);
           }
         }
       }
