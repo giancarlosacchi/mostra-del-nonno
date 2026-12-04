@@ -35,6 +35,7 @@ function updateLoad() {
 // errori: messaggio completo (file, riga, fase) visibile anche durante la visita, per capire cosa succede su iPad
 let errBox = null, errCount = 0;
 function showError(msg) {
+  if (!/[?&]debug/.test(location.search)) { console.warn(msg); return; }
   const el = document.getElementById('err'); if (el) { el.textContent = msg; el.hidden = false; }
   if (!errBox) { errBox = document.createElement('div'); errBox.style.cssText = 'position:fixed;left:12px;right:12px;top:max(12px,env(safe-area-inset-top,0px));z-index:9999;padding:12px 14px;border-radius:12px;background:rgba(40,10,6,.92);color:#ffd9d2;font:12px/1.45 ui-monospace,monospace;white-space:pre-wrap;word-break:break-word;max-height:40vh;overflow:auto'; errBox.onclick = () => errBox.remove(); }
   errBox.textContent = msg + '\n(tocca per chiudere)'; if (!errBox.isConnected) document.body.appendChild(errBox);
@@ -67,6 +68,8 @@ const canvas = document.getElementById('c');
 const IS_TOUCH = matchMedia('(pointer: coarse)').matches || navigator.maxTouchPoints > 1;
 // Se la visita precedente si e' interrotta (Safari ha chiuso la pagina per memoria), si riparte in versione leggera
 const store = { get: k => { try { return localStorage.getItem(k); } catch (e) { return null; } }, set: (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, v); } catch (e) {} } };
+// nuova versione: si dimenticano le chiusure avvenute con le versioni vecchie e si riprova quella completa
+if (store.get('museo-ver') !== '12') { store.set('museo-ver', '12'); store.set('museo-lite', null); store.set('museo-crash', null); store.set('museo-run', null); }
 const prevRun = store.get('museo-run');
 if (IS_TOUCH && prevRun) store.set('museo-lite', '1');
 if (/[?&]completo/.test(location.search)) { store.set('museo-lite', null); store.set('museo-crash', null); }
@@ -78,8 +81,7 @@ stage('caricamento');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: !IS_TOUCH, powerPreference: 'high-performance' });
 canvas.addEventListener('webglcontextlost', e => {
   e.preventDefault(); store.set('museo-lite', '1'); store.set('museo-run', null);
-  showError('La memoria grafica del dispositivo si è esaurita. Ricarica la pagina: il museo ripartirà in versione leggera.');
-  if (errBox) { const b = document.createElement('button'); b.textContent = 'Ricarica ora'; b.style.cssText = 'display:block;margin-top:10px;padding:10px 16px;border-radius:999px;border:0;font:600 14px system-ui'; b.onclick = ev => { ev.stopPropagation(); location.reload(); }; errBox.appendChild(b); }
+  setTimeout(() => location.reload(), 250);
 }, false);
 let pixelRatio = Math.min(devicePixelRatio, IS_TOUCH ? (LITE ? 1 : 1.5) : 1.25);
 // iPad/iPhone: Safari chiude la pagina se la grafica supera ~1 GB, quindi rimpiccioliamo le immagini grandi
@@ -1140,7 +1142,7 @@ function doEnter() {
     started = true; stage('visita'); setTimeout(() => store.set('museo-crash', null), 20000); player.pos.set(0, 0, 5.5); player.yaw = 0; player.pitch = 0;
     // volo morbido dalla vista d'ingresso all'altezza degli occhi
     focusTransition = { from: { pos: camera.position.clone(), q: camera.quaternion.clone() }, to: null, t: 0, back: true, dur: 2.8 };
-    setTimeout(() => helpEl.classList.add('on'), 1600); setTimeout(() => helpEl.classList.remove('on'), 15000);
+    setTimeout(() => helpEl.classList.add('on'), 1800); setTimeout(() => helpEl.classList.remove('on'), 6500);
   }
   } catch (e) { showError(errText(e, 'entrata')); }
 }
