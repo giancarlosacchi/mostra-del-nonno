@@ -504,7 +504,9 @@ function buildDoorFrames() {
       box(pw + .14, .3, depth + .06, M.marbleW, sx * (d.w / 2 + pw / 2 - .05), .15, 0, g);
       box(pw + .16, .22, depth + .08, M.marbleW, sx * (d.w / 2 + pw / 2 - .05), d.h - .11, 0, g);
     }
-    box(d.w + pw * 2 + .3, .5, depth + .1, M.marbleW, 0, d.h + .25, 0, g);
+    // architrave: scende 6 cm sotto il muro sopra il varco, cosi' le due facce di sotto non coincidono
+    // (prima il marmo bianco e il tessuto della sala "litigavano" e sfarfallavano rosso/bianco)
+    box(d.w + pw * 2 + .3, .56, depth + .1, M.marbleW, 0, d.h + .22, 0, g);
     box(d.w + pw * 2 + .6, .14, depth + .24, M.marbleW, 0, d.h + .57, 0, g);
     box(d.w, .02, depth, M.marbleW, 0, .01, 0, g);
     if (rooms.length === 2) {
